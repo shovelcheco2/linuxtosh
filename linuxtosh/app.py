@@ -18,8 +18,7 @@ from linuxtosh.core.targets import CursorTheme, File, IconTheme, JsonKey, ShellE
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
                                firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, speed_choice,
-                               style_choice,
-                               window_radius, windows)
+                               style_choice, window_radius, windows)
 from linuxtosh.suggestions import Suggestions, read_machine, suggest
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
