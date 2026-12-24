@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Linuxtosh
+Comment=Aproxima o visual do Ubuntu ao do macOS
+Exec=linuxtosh
+Icon=io.github.shovelcheco2.Linuxtosh
+Terminal=false
+Categories=Settings;DesktopSettings;GTK;
+Keywords=tema;aparência;janelas;dock;fonte;macos;
+StartupNotify=true

@@ -7,7 +7,17 @@ App para Ubuntu com GNOME que aproxima o visual e o uso do macOS. Cada parte é 
 
 Em desenvolvimento, ainda sem versão para instalar.
 
-## Requisitos
+## Instalação
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/shovelcheco2/linuxtosh/main/instalar.sh | bash
+```
+
+Instala em `~/.local`, sem `sudo`. Também dá para baixar o código e rodar `./instalar.sh` dentro da pasta, ou abrir sem instalar com `python3 -m linuxtosh`.
+
+Desinstalar: `./instalar.sh --remover`. As alterações são desfeitas antes; se você mudou algum item depois, o app pergunta o que fazer com ele.
+
+### Requisitos
 
 Ubuntu 26.04 com GNOME 50 em Wayland.
 
