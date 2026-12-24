@@ -35,6 +35,7 @@ def fake_icons(monkeypatch):
             for button in WINDOW_BUTTONS:
                 write(os.path.join(folder, "actions", "symbolic", f"window-{button}-symbolic.svg"),
                       '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M4 4h8v8H4z"/></svg>')
+            os.symlink("window-close-symbolic.svg", os.path.join(folder, "actions", "symbolic", "close-symbolic.svg"))
         for name, color in (("molde", "#006efd"), ("original", "#7cc1ea")):
             os.makedirs(os.path.join(main, ".pastas", name))
             with open(os.path.join(main, ".pastas", name, "folder.svg"), "w") as file:
@@ -335,6 +336,8 @@ def test_qt_gets_colored_buttons_and_gtk_keeps_the_glyph(engine):
                 png = GdkPixbuf.Pixbuf.new_from_file(os.path.join(root, "janela", directory, name + ".symbolic.png"))
                 assert png.get_width() == size
                 assert max(png.get_pixels()[0::4]) == 0 and max(png.get_pixels()[3::4]) > 0
+    for theme in ("Linuxtosh", "Linuxtosh-dark"):
+        assert "<path" in read(os.path.join(themes, theme, "actions", "symbolic", "close-symbolic.svg"))
     assert engine.restore(overwrite=lambda _target: True).complete
     assert not os.path.exists(os.path.join(themes, "Linuxtosh-dark"))
 

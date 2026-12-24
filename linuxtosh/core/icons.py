@@ -181,8 +181,14 @@ class IconTheme:
                 shutil.copy(os.path.join(main, "actions", "symbolic", name + ".svg"), glyph)
             # O Qt fica com o primeiro arquivo que achar, em ordem imprevisível: o desenho original sai.
             for folder in (main, dark):
+                original = os.path.join(folder, "actions", "symbolic", name + ".svg")
+                for icon in os.scandir(os.path.dirname(original)):
+                    # Outros nomes, como close-symbolic, são links para ele.
+                    if icon.is_symlink() and os.path.realpath(icon.path) == os.path.realpath(original):
+                        os.remove(icon.path)
+                        shutil.copy(glyph, icon.path)
                 with suppress(FileNotFoundError):
-                    os.remove(os.path.join(folder, "actions", "symbolic", name + ".svg"))
+                    os.remove(original)
             for folder in self._folders():
                 for directory, (size, scale) in WINDOW_DIRS.items():
                     path = os.path.join(folder, directory, name)
