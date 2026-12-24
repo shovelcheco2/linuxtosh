@@ -8,6 +8,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const DOCK = 'dashtodockContainer';
 // Até quantos ícones de distância do ponteiro o aumento alcança.
 const REACH = 2.5;
+// Em milissegundos, para os arquivos de opções que ainda não trazem a duração.
+const DURATION = 120;
 
 // A dock corta o que passa da borda, por isso os ícones aumentados são cópias acima dela, e o fundo, atrás.
 // Os originais ficam invisíveis no lugar e continuam recebendo os cliques.
@@ -44,7 +46,7 @@ class DockWave {
     _ease(value) {
         if (value === 0)
             this._active = false;
-        this._strength.ease(value, {duration: 120, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+        this._strength.ease(value, {duration: this._owner.duration, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
     }
 
     _read() {
@@ -180,6 +182,7 @@ class DockWave {
 export class DockMagnifier {
     constructor() {
         this.amount = 0;
+        this.duration = DURATION;
         this._waves = new Map();
         this._file = Gio.File.new_for_path(
             GLib.build_filenamev([GLib.get_user_config_dir(), 'linuxtosh', 'dock.json']));
@@ -194,15 +197,18 @@ export class DockMagnifier {
     }
 
     _load() {
-        let percent = 0;
+        let percent = 0, duration = DURATION;
         try {
             const [, data] = this._file.load_contents(null);
-            percent = Number(JSON.parse(new TextDecoder().decode(data)).aumento);
+            const options = JSON.parse(new TextDecoder().decode(data));
+            percent = Number(options.aumento);
+            duration = Number(options.duracao) || DURATION;
         } catch (error) {
             if (!(error instanceof SyntaxError) && !error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
                 console.warn(`Linuxtosh: ${error.message}`);
         }
         this._waves.forEach(wave => wave.stop());
+        this.duration = Math.min(Math.max(duration, 1), 1000);
         this.amount = Math.min(Math.max(percent || 0, 0), 100) / 100;
     }
 

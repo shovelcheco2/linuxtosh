@@ -1,13 +1,16 @@
+import ast
 import os
+import re
 from xml.etree import ElementTree
 import subprocess
 
 import pytest
 
 from linuxtosh.cli import main
+from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
 from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _dock_options, dock, dock_size, folder_choice, font,
-                               icons, magnify_choice, window_radius, windows)
+                               icons, magnify_choice, speed_choice, window_radius, windows)
 
 
 @pytest.fixture(autouse=True)
@@ -20,7 +23,7 @@ def fake_icons(monkeypatch):
         for name, color in (("molde", "#006efd"), ("original", "#7cc1ea")):
             os.makedirs(os.path.join(main, ".pastas", name))
             with open(os.path.join(main, ".pastas", name, "folder.svg"), "w") as file:
-                file.write(f"<svg fill='{color}'/>")
+                file.write(f"<svg fill='{color}'></svg>")
 
     monkeypatch.setattr(IconTheme, "_install", install)
     monkeypatch.setattr("linuxtosh.core.icons._refresh_cache", lambda _folder: None)
@@ -142,7 +145,7 @@ def test_files_icon_follows_folder_color_and_old_install_is_repainted(engine):
     engine.apply("icones", icons("rosa"))
     ElementTree.parse(tile)
     with open(marker) as file:
-        old = file.read().replace(".2 ", " ")
+        old = re.sub(r"\.\d+ ", " ", file.read())
     with open(marker, "w") as file:
         file.write(old)
     os.remove(tile)
@@ -167,6 +170,24 @@ def test_magnify_is_remembered_and_broken_file_is_ignored(engine):
 def test_dock_size_is_kept_when_only_the_magnify_changes(engine):
     if DOCK not in subprocess.check_output(["gsettings", "list-schemas"], text=True):
         pytest.skip("sem o dock do Ubuntu")
-    assert main(["linuxtosh", "aplicar", "dock", "--tamanho", "32"]) == 0
+    assert main(["linuxtosh", "aplicar", "dock", "--tamanho", "32", "--velocidade", "lenta"]) == 0
     assert main(["linuxtosh", "aplicar", "dock", "--aumento", "grande"]) == 0
-    assert (dock_size(), magnify_choice()) == (32, "grande")
+    assert (dock_size(), magnify_choice(), speed_choice()) == (32, "grande", "lenta")
+
+
+def test_custom_folders_have_every_icon_and_leave_with_the_module(engine):
+    places = os.path.join(os.environ["XDG_DATA_HOME"], "icons", "Linuxtosh-dark", "places", "scalable")
+    menu = os.path.join(os.environ["XDG_DATA_HOME"], "nautilus-python", "extensions", "linuxtosh_pastas.py")
+    if os.path.exists(menu):
+        os.remove(menu)
+    engine.apply("icones", icons("rosa"))
+    with open(menu, encoding="utf-8") as file:
+        lists = {node.targets[0].id: ast.literal_eval(node.value) for node in ast.parse(file.read()).body
+                 if isinstance(node, ast.Assign) and node.targets[0].id in ("COLORS", "SYMBOLS")}
+    for color in lists["COLORS"]:
+        for symbol in lists["SYMBOLS"]:
+            ElementTree.parse(os.path.join(places, icon_name(color, symbol) + ".svg"))
+    with open(os.path.join(places, icon_name("geral", "nenhum") + ".svg")) as file:
+        assert FOLDERS["rosa"] in file.read()
+    assert engine.restore().complete
+    assert not os.path.exists(menu)

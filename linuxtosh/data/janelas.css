@@ -76,6 +76,12 @@ windowcontrols > button.maximize {
   padding: 5px 4px;
 }
 
+/* Nos diálogos o símbolo ocupa a altura toda do botão e o círculo sairia esticado. */
+dialog windowcontrols > button.close {
+  min-height: 12px;
+  padding: 11px 4px;
+}
+
 windowcontrols > button.close > image,
 windowcontrols > button.minimize > image,
 windowcontrols > button.maximize > image {

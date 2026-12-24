@@ -11,6 +11,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
 from linuxtosh.core.engine import State
+from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, Target, TargetError
 
@@ -36,16 +37,14 @@ ACCENTS = {
     "vermelho": ("red", "Yaru-red"), "laranja": ("orange", "Yaru"), "amarelo": ("yellow", "Yaru-yellow"),
     "verde": ("green", "Yaru-olive"), "grafite": ("slate", "Yaru-sage"),
 }
-FOLDERS = {
-    "claro": "original", "azul": "#0a7aff", "roxo": "#aa5adc", "rosa": "#ff4f94", "vermelho": "#fe342c",
-    "laranja": "#ff8b1d", "amarelo": "#ffc61d", "verde": "#27d83d", "grafite": "#7c7c82",
-}
 
-# Em por cento do tamanho do ícone sob o ponteiro.
 DOCK_SIZE = 44
 # Os mesmos limites das Configurações do Ubuntu.
 DOCK_SIZES = range(16, 65)
+# Em por cento do tamanho do ícone sob o ponteiro.
 MAGNIFY = {"desligado": 0, "minimo": 10, "leve": 20, "medio": 35, "grande": 50}
+# Em milissegundos.
+SPEEDS = {"lenta": 300, "normal": 120, "rapida": 60}
 
 Changes = dict[Target, State]
 
@@ -75,21 +74,30 @@ def _dock_options() -> File:
     return File(os.path.join(GLib.get_user_config_dir(), "linuxtosh", "dock.json"))
 
 
-def magnify_choice() -> str:
+def _dock_choice(option: str, choices: dict[str, int], default: str) -> str:
     try:
         with open(_dock_options().path, encoding="utf-8") as file:
-            percent = json.load(file)["aumento"]
+            current = json.load(file)[option]
     except (OSError, ValueError, KeyError, TypeError):
-        percent = None
-    return next((name for name, value in MAGNIFY.items() if value == percent), "minimo")
+        return default
+    return next((name for name, value in choices.items() if value == current), default)
+
+
+def magnify_choice() -> str:
+    return _dock_choice("aumento", MAGNIFY, "minimo")
+
+
+def speed_choice() -> str:
+    return _dock_choice("duracao", SPEEDS, "normal")
 
 
 def dock_size() -> int:
     return int(Setting(DOCK, "dash-max-icon-size").read() or DOCK_SIZE)
 
 
-def dock(magnify: str | None = None, size: int = DOCK_SIZE) -> Changes:
-    options = json.dumps({"aumento": MAGNIFY[magnify or magnify_choice()]}) + "\n"
+def dock(magnify: str | None = None, size: int = DOCK_SIZE, speed: str | None = None) -> Changes:
+    options = json.dumps({"aumento": MAGNIFY[magnify or magnify_choice()],
+                          "duracao": SPEEDS[speed or speed_choice()]}) + "\n"
     return {
         _dock_options(): File.content(options.encode()),
         Setting(DOCK, "dock-position"): "'BOTTOM'",
@@ -172,8 +180,18 @@ def folder_choice() -> str:
     return next((name for name, value in FOLDERS.items() if value == color), "claro")
 
 
+def _folder_menu() -> tuple[File, State]:
+    with open(os.path.join(DATA, "pastas.py"), encoding="utf-8") as file:
+        code = file.read()
+    code = code.replace('"@CORES@"', repr(["geral", *FOLDERS])).replace('"@SIMBOLOS@"', repr(["nenhum", *SYMBOLS]))
+    path = os.path.join(GLib.get_user_data_dir(), "nautilus-python", "extensions", "linuxtosh_pastas.py")
+    return File(path), File.content(code.encode())
+
+
 def icons(folders: str | None = None) -> Changes:
+    menu, code = _folder_menu()
     return {
+        menu: code,
         _icon_theme(): f"{ICONS_VERSION} {FOLDERS[folders or folder_choice()]}",
         Setting(INTERFACE, "icon-theme"): f"'{ICONS}{'-dark' if _dark() else '-light'}'",
     }
@@ -189,5 +207,6 @@ NOTICES = {
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
-    "icones": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub.",
+    "icones": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
+              "Para personalizar pastas pelo botão direito, feche e abra o Arquivos.",
 }

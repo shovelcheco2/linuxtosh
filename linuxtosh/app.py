@@ -13,9 +13,9 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import File, IconTheme, ShellExtension, Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, accent,
-                               accent_choice, dock, dock_size, folder_choice, icons, magnify_choice, window_radius,
-                               windows)
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, SPEEDS,
+                               accent, accent_choice, dock, dock_size, folder_choice, icons, magnify_choice,
+                               speed_choice, window_radius, windows)
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
@@ -31,6 +31,7 @@ TITLES = {
 }
 RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
+SPEED_NAMES = {"lenta": "Lenta", "normal": "Normal", "rapida": "Rápida"}
 
 LABELS = {
     "accent-color": "Cor de destaque",
@@ -98,6 +99,7 @@ class Window(Adw.ApplicationWindow):
                 row.bind_property("active", self.size, "sensitive", GObject.BindingFlags.SYNC_CREATE)
                 looks.add(self.size)
                 self.magnify = self._choice(looks, row, "Aumento ao passar o mouse", [MAGNIFY_NAMES[name] for name in MAGNIFY])
+                self.speed = self._choice(looks, row, "Velocidade da animação", [SPEED_NAMES[name] for name in SPEEDS])
 
         self.undo = Adw.ButtonRow(title="Restaurar tudo ao original")
         self.undo.add_css_class("destructive-action")
@@ -140,6 +142,7 @@ class Window(Adw.ApplicationWindow):
             self.folders.set_selected(list(FOLDERS).index(folder_choice()))
             self.size.set_value(dock_size() if "dock" in self.applied else DOCK_SIZE)
             self.magnify.set_selected(list(MAGNIFY).index(magnify_choice()))
+            self.speed.set_selected(list(SPEEDS).index(speed_choice()))
         except ERRORS as error:
             self._alert("Não foi possível ler o estado", str(error))
         for module, row in self.switches.items():
@@ -155,7 +158,8 @@ class Window(Adw.ApplicationWindow):
         if module == "icones":
             return partial(icons, list(FOLDERS)[self.folders.get_selected()])
         if module == "dock":
-            return partial(dock, list(MAGNIFY)[self.magnify.get_selected()], int(self.size.get_value()))
+            return partial(dock, list(MAGNIFY)[self.magnify.get_selected()], int(self.size.get_value()),
+                           list(SPEEDS)[self.speed.get_selected()])
         return MODULES[module]
 
     def pending(self) -> list[Change]:

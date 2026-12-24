@@ -10,6 +10,7 @@ import urllib.request
 from dataclasses import dataclass
 
 from linuxtosh.core.errors import TargetError
+from linuxtosh.core.folders import FOLDERS, SYMBOLS, icon_name, with_symbol
 
 COMMIT = "839848b9a8a38a92a6936e30c4abe35cc6f2546d"
 URL = f"https://codeload.github.com/vinceliuice/MacTahoe-icon-theme/tar.gz/{COMMIT}"
@@ -22,7 +23,7 @@ MARKER = ".linuxtosh"
 SOURCES = ".pastas"
 TEMPLATE_COLOR = "#006efd"
 # Muda quando o que é desenhado aqui muda, para uma instalação antiga ser repintada sem baixar de novo.
-VERSION = f"{COMMIT[:7]}.2"
+VERSION = f"{COMMIT[:7]}.3"
 
 FILES_COLOR = "#56a9e6"
 FILES_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs>\
@@ -122,15 +123,21 @@ class IconTheme:
                 shutil.rmtree(folder, ignore_errors=True)
                 os.replace(os.path.join(output, os.path.basename(folder)), folder)
 
+    def _drawing(self, name: str, color: str) -> str:
+        source = os.path.join(self._folders()[0], SOURCES, "original" if color == "original" else "molde")
+        with open(os.path.join(source, name), encoding="utf-8") as file:
+            return file.read().replace(TEMPLATE_COLOR, color)
+
     def _paint(self, color: str) -> None:
         main, _, dark = self._folders()
-        source = os.path.join(main, SOURCES, "original" if color == "original" else "molde")
-        for name in os.listdir(source):
-            with open(os.path.join(source, name), encoding="utf-8") as file:
-                drawing = file.read()
-            if color != "original":
-                drawing = drawing.replace(TEMPLATE_COLOR, color)
-            for folder in (main, dark):
+        drawings = {name: self._drawing(name, color) for name in os.listdir(os.path.join(main, SOURCES, "molde"))}
+        for choice, value in {"geral": color, **FOLDERS}.items():
+            plain = self._drawing("folder.svg", value)
+            drawings[icon_name(choice, "nenhum") + ".svg"] = plain
+            for symbol in SYMBOLS:
+                drawings[icon_name(choice, symbol) + ".svg"] = with_symbol(plain, symbol)
+        for folder in (main, dark):
+            for name, drawing in drawings.items():
                 with open(os.path.join(folder, "places", "scalable", name), "w", encoding="utf-8") as file:
                     file.write(drawing)
         with open(os.path.join(main, "apps", "scalable", "file-manager.svg"), "w", encoding="utf-8") as file:
