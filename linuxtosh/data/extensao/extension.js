@@ -109,7 +109,7 @@ export default class LinuxtoshExtension extends Extension {
         this._uniformIcons = new UniformIcons();
         this._dockStyle = new DockStyle();
         this._magnifier = new DockMagnifier();
-        this._programs = new Programs();
+        this._programs = new Programs(this._glass);
         this._fullscreen = new FullscreenPanel();
 
         this._clock = dateMenu.container;

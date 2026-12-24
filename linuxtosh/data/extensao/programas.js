@@ -47,12 +47,12 @@ function groupsOf(info) {
 
 const Cell = GObject.registerClass(
 class Cell extends St.Button {
-    _init(app) {
+    _init(app, iconSize) {
         const box = new St.BoxLayout({
             style_class: 'linuxtosh-programa-caixa',
             orientation: Clutter.Orientation.VERTICAL,
         });
-        const icon = app.create_icon_texture(ICON_SIZE);
+        const icon = app.create_icon_texture(iconSize);
         icon.x_align = Clutter.ActorAlign.CENTER;
         box.add_child(icon);
         const label = new St.Label({text: app.get_name(), x_align: Clutter.ActorAlign.CENTER});
@@ -78,7 +78,8 @@ class Cell extends St.Button {
 });
 
 class ProgramsPanel {
-    constructor() {
+    constructor(glass) {
+        this._glass = glass;
         this.isOpen = false;
         this._cells = new Map();
         this._suggested = [];
@@ -179,7 +180,7 @@ class ProgramsPanel {
     }
 
     _newCell(app) {
-        const cell = new Cell(app);
+        const cell = new Cell(app, Math.round(ICON_SIZE * this._scale));
         cell.connect('clicked', (_cell, button) => {
             if (button === Clutter.BUTTON_SECONDARY)
                 this._showMenu(cell);
@@ -223,6 +224,7 @@ class ProgramsPanel {
 
     _load() {
         this._stale = false;
+        this._scale = this._glass.scale;
         this._dropMenu();
         this._select(null);
         this._shown = [];
@@ -467,7 +469,7 @@ class ProgramsPanel {
             return;
         this._entry.text = '';
         this._category = ALL;
-        if (this._stale) {
+        if (this._stale || this._scale !== this._glass.scale) {
             this._load();
         } else {
             this._suggest();
@@ -529,8 +531,8 @@ class ProgramsPanel {
 
 // O botão da dock e o Super+A pedem a grade à Visão geral; o pedido é desviado antes de ela aparecer.
 export class Programs {
-    constructor() {
-        this.panel = new ProgramsPanel();
+    constructor(glass) {
+        this.panel = new ProgramsPanel(glass);
         this._injections = new InjectionManager();
         this._idle = 0;
         this._a11y = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.keyboard'});

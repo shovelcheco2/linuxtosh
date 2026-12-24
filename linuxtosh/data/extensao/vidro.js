@@ -11,13 +11,48 @@ const BAR = '20, 20, 24';
 const SHELL_COLORED = ['.linuxtosh-menu .popup-menu-content'];
 const SHELL_COLORS = {light: '250, 250, 251', dark: '54, 54, 58'};
 
-// O nível que falta aqui, "quase", é o próprio stylesheet.css.
+// "quase" é o próprio stylesheet.css, que só precisa de outra folha quando muda o tamanho.
 const LEVELS = {
+    quase: {glass: opacity => opacity},
     solido: {glass: () => 1, bar: 0.94},
     translucido: {glass: opacity => opacity * 0.9, menu: 0.86},
 };
 
-function build(css, level, variant) {
+// As medidas de stylesheet.css são para telas baixas. A largura não conta: numa ultrawide, exageraria. Nestes degraus,
+// as peças da Central fecham em pixels inteiros.
+const SCALES = [[2000, 1.5], [1200, 1.25]];
+// A barra e os menus crescem metade, para a letra não passar da dos programas.
+const HALF = /#panel|\.linuxtosh-menu/;
+const TEXT_ROOTS = ['#panel.linuxtosh', '.linuxtosh-menu', '.linuxtosh-agenda', '.linuxtosh-central', '.linuxtosh-programas'];
+// O contorno de 1 px não cresce; o que falta dele entra na medida.
+const OUTLINED = /^\.linuxtosh-(larga|redonda|musica|regua)$/;
+
+function screenScale() {
+    const monitor = Main.layoutManager.primaryMonitor;
+    if (!monitor)
+        return 1;
+    const height = monitor.height / St.ThemeContext.get_for_stage(global.stage).scale_factor;
+    return SCALES.find(([from]) => height >= from)?.[1] ?? 1;
+}
+
+function resize(css, scale) {
+    const scaleOf = selectors => HALF.test(selectors) ? (scale + 1) / 2 : scale;
+    const rules = css.replace(/([^{}]+)\{([^{}]*)\}/g, (rule, selectors, body) => {
+        if (selectors.includes('#dash'))
+            return rule;
+        const factor = scaleOf(selectors);
+        let resized = body.replace(/(\d+(?:\.\d+)?)px/g, (length, value) =>
+            value <= 2 ? length : `${Number((value * factor).toFixed(2))}px`);
+        if (OUTLINED.test(selectors.trim())) {
+            resized = resized.replace(/\b(width|height): ([\d.]+)px/g, (_match, side, value) =>
+                `${side}: ${Number(value) + 2 * (factor - 1)}px`);
+        }
+        return `${selectors}{${resized}}`;
+    });
+    return TEXT_ROOTS.map(root => `${root} { font-size: ${scaleOf(root)}em; }\n`).join('') + rules;
+}
+
+function build(css, level, variant, scale) {
     const {glass, bar, menu} = LEVELS[level];
     const swap = (_match, color, opacity) => {
         const value = GLASS.includes(color) ? glass(Number(opacity)) : bar ?? opacity;
@@ -28,7 +63,10 @@ function build(css, level, variant) {
         css += `${SHELL_COLORED.join(', ')} { background-color: rgba(${SHELL_COLORS[variant]}, ${menu}); }\n`;
     }
     // "StWidget" dá a cada regra um pouco mais de peso: entre pesos iguais, vence a folha carregada antes.
-    return css.replace(/\/\*[^]*?\*\//g, '').replace(colors, swap).replace(/([^{}]+)\{/g, (_match, selectors) =>
+    css = css.replace(/\/\*[^]*?\*\//g, '').replace(colors, swap);
+    if (scale !== 1)
+        css = resize(css, scale);
+    return css.replace(/([^{}]+)\{/g, (_match, selectors) =>
         `${selectors.split(',').map(selector => `StWidget ${selector.trim()}`).join(', ')} {`);
 }
 
@@ -42,6 +80,9 @@ export class Glass {
         St.Settings.get().connectObject(
             'notify::color-scheme', () => this._sync(),
             'notify::shell-color-scheme', () => this._sync(), this);
+        Main.layoutManager.connectObject('monitors-changed', () => this._sync(), this);
+        St.ThemeContext.get_for_stage(global.stage).connectObject(
+            'notify::scale-factor', () => this._sync(), this);
         this._sync();
     }
 
@@ -62,9 +103,11 @@ export class Glass {
     }
 
     _sync() {
-        const level = this._level();
-        const name = level && `vidro-${level}-${Main.getStyleVariant()}.css`;
-        if (name === this._name)
+        const level = this._level() ?? 'quase';
+        this.scale = screenScale();
+        const plain = level === 'quase' && this.scale === 1;
+        const name = plain ? null : `vidro-${level}-${Main.getStyleVariant()}-${this.scale}.css`;
+        if (name === (this._name ?? null))
             return;
         this._unload();
         if (!name)
@@ -74,7 +117,7 @@ export class Glass {
             GLib.mkdir_with_parents(folder, 0o700);
             const sheet = Gio.File.new_for_path(GLib.build_filenamev([folder, name]));
             const [, data] = this._source.load_contents(null);
-            const css = build(new TextDecoder().decode(data), level, Main.getStyleVariant());
+            const css = build(new TextDecoder().decode(data), level, Main.getStyleVariant(), this.scale);
             GLib.file_set_contents(sheet.get_path(), css);
             this._theme().load_stylesheet(sheet);
             this._sheet = sheet;
@@ -98,6 +141,8 @@ export class Glass {
         this._monitor.disconnectObject(this);
         this._monitor.cancel();
         St.Settings.get().disconnectObject(this);
+        Main.layoutManager.disconnectObject(this);
+        St.ThemeContext.get_for_stage(global.stage).disconnectObject(this);
         this._unload();
     }
 }
