@@ -12,6 +12,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
+const UBUNTU_ICON = '/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg';
 const STORES = ['snap-store_snap-store.desktop', 'org.gnome.Software.desktop'];
 
 const SystemButton = GObject.registerClass(
@@ -112,10 +113,17 @@ export default class LinuxtoshExtension extends Extension {
         Main.sessionMode.connectObject('updated', () => this._arrange(), this);
         this._arrange();
 
-        this._system = new SystemButton(Gio.icon_new_for_string(`${this.path}/linuxtosh-symbolic.svg`));
+        this._system = new SystemButton(this._icon());
         this._appName = new AppName();
         panel.addToStatusArea(`${this.uuid}-sistema`, this._system, 0, 'left');
         panel.addToStatusArea(`${this.uuid}-app`, this._appName, 1, 'left');
+    }
+
+    // Pelo caminho, porque o nome start-here muda de desenho conforme o tema de ícones.
+    _icon() {
+        const ubuntu = Gio.File.new_for_path(UBUNTU_ICON);
+        const own = this.dir.get_child('linuxtosh-symbolic.svg');
+        return new Gio.FileIcon({file: ubuntu.query_exists(null) ? ubuntu : own});
     }
 
     _arrange() {
