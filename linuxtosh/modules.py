@@ -364,6 +364,10 @@ def bar(glass: str | None = None) -> Changes:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
     options = json.dumps({"vidro": glass or glass_choice()}) + "\n"
     changes[_options("vidro.json")] = File.content(options.encode())
+    # Em tela cheia a barra some, e sem atalho não haveria como voltar. Quem já tem o seu fica com ele.
+    fullscreen = Setting("org.gnome.desktop.wm.keybindings", "toggle-fullscreen")
+    current = fullscreen.read()
+    changes[fullscreen] = "['<Control><Super>f']" if current in ("@as []", "[]", "['']", None) else current
     changes[ShellExtension(EXTENSION)] = "ligada"
     return changes
 
