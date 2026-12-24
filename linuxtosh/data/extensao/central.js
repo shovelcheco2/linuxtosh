@@ -21,10 +21,61 @@ export function syncStyle(actor) {
         actor.remove_style_class_name('linuxtosh-claro');
 }
 
-function press(item) {
+export function press(item) {
     if (item.toggleMode)
         item.checked = !item.checked;
     item.emit('clicked', 1);
+}
+
+// Cada item tem uma lista só, que a Central e os botões da barra pegam emprestada enquanto a mostram.
+export function borrowList({menu}, newParent) {
+    const {actor} = menu;
+    const owner = actor.get_parent();
+    const next = actor.get_next_sibling();
+    const [constraint] = actor.get_constraints();
+    constraint.enabled = false;
+    owner.remove_child(actor);
+    newParent.add_child(actor);
+    return () => {
+        if (menu.isOpen)
+            menu.close(PopupAnimation.NONE);
+        newParent.remove_child(actor);
+        // Fora da tela a animação de fechar para no meio e não esconde a lista.
+        for (const part of [actor, menu.box])
+            part.remove_all_transitions();
+        if (next?.get_parent() === owner)
+            owner.insert_child_below(actor, next);
+        else
+            owner.add_child(actor);
+        actor.set({visible: false, height: 0});
+        constraint.enabled = true;
+    };
+}
+
+export function sliderRow(item, title) {
+    const row = new St.BoxLayout({
+        style_class: 'linuxtosh-regua-linha', y_expand: true, y_align: Clutter.ActorAlign.START,
+    });
+    const icon = new St.Button({
+        style_class: 'linuxtosh-simbolo', child: new St.Icon(), accessible_name: item.iconLabel || title,
+    });
+    item.bind_property('icon-name', icon.child, 'icon-name', GObject.BindingFlags.SYNC_CREATE);
+    for (const property of ['reactive', 'can-focus'])
+        item.bind_property('icon-reactive', icon, property, GObject.BindingFlags.SYNC_CREATE);
+    icon.connect('clicked', () => item.emit('icon-clicked'));
+    row.add_child(icon);
+
+    const slider = new Slider(0);
+    slider.accessible_name = title;
+    slider.set({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+    for (const property of ['maximum-value', 'overdrive-start'])
+        item.slider.bind_property(property, slider, property, GObject.BindingFlags.SYNC_CREATE);
+    item.slider.bind_property('value', slider, 'value',
+        GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL);
+    for (const signal of ['drag-begin', 'drag-end'])
+        slider.connect(signal, () => item.slider.emit(signal));
+    row.add_child(slider);
+    return row;
 }
 
 function stack(vertical, ...children) {
@@ -271,30 +322,7 @@ export class Central {
             style_class: 'linuxtosh-titulo', text: title, x_expand: true, y_align: Clutter.ActorAlign.CENTER,
         }));
         tile.add_child(header);
-        const row = new St.BoxLayout({
-            style_class: 'linuxtosh-regua-linha', y_expand: true, y_align: Clutter.ActorAlign.START,
-        });
-        tile.add_child(row);
-
-        const icon = new St.Button({
-            style_class: 'linuxtosh-simbolo', child: new St.Icon(), accessible_name: item.iconLabel || title,
-        });
-        item.bind_property('icon-name', icon.child, 'icon-name', GObject.BindingFlags.SYNC_CREATE);
-        for (const property of ['reactive', 'can-focus'])
-            item.bind_property('icon-reactive', icon, property, GObject.BindingFlags.SYNC_CREATE);
-        icon.connect('clicked', () => item.emit('icon-clicked'));
-        row.add_child(icon);
-
-        const slider = new Slider(0);
-        slider.accessible_name = title;
-        slider.set({x_expand: true, y_align: Clutter.ActorAlign.CENTER});
-        for (const property of ['maximum-value', 'overdrive-start'])
-            item.slider.bind_property(property, slider, property, GObject.BindingFlags.SYNC_CREATE);
-        item.slider.bind_property('value', slider, 'value',
-            GObject.BindingFlags.SYNC_CREATE | GObject.BindingFlags.BIDIRECTIONAL);
-        for (const signal of ['drag-begin', 'drag-end'])
-            slider.connect(signal, () => item.slider.emit(signal));
-        row.add_child(slider);
+        tile.add_child(sliderRow(item, title));
 
         if (this._hasMenu(item)) {
             const more = new St.Button({
@@ -377,34 +405,33 @@ export class Central {
     }
 
     _openDetail(item) {
-        if (this._detail)
-            return;
         const {menu} = item;
-        const [constraint] = menu.actor.get_constraints();
-        constraint.enabled = false;
-        menu.actor.get_parent().remove_child(menu.actor);
+        // Um botão da barra ainda pode estar fechando com esta lista.
+        if (this._detail || menu.actor.get_parent() !== this._menu._overlay)
+            return;
         this._content.hide();
         // Tocar fora da lista a fecha, então o botão não precisa de ação própria.
         const back = this._backButton(() => {});
         this._box.add_child(back);
-        this._box.add_child(menu.actor);
-        this._detail = {menu, constraint, back};
-        this._detail.closedId = menu.connect('menu-closed', () => this._show(this._page));
+        const giveBack = borrowList(item, this._box);
+        const closedId = menu.connect('menu-closed', () => this._show(this._page));
+        this._detail = {menu, giveBack, back, closedId};
         menu.open();
+    }
+
+    releaseList(menu) {
+        if (this._detail?.menu === menu)
+            this._show('central');
     }
 
     _returnDetail() {
         if (!this._detail)
             return;
-        const {menu, constraint, back, closedId} = this._detail;
+        const {menu, giveBack, back, closedId} = this._detail;
         this._detail = null;
         menu.disconnect(closedId);
-        if (menu.isOpen)
-            menu.close(PopupAnimation.NONE);
+        giveBack();
         back.destroy();
-        this._box.remove_child(menu.actor);
-        this._menu._overlay.add_child(menu.actor);
-        constraint.enabled = true;
     }
 
     destroy() {
