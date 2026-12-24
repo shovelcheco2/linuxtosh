@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 
 from linuxtosh.core.registry import Entry, Registry
-from linuxtosh.core.targets import Target, TargetError
+from linuxtosh.core.targets import File, Target, TargetError
 
 State = str | dict | None
 
@@ -17,6 +17,14 @@ def fingerprint(state: State) -> str:
 
 class ApplyError(Exception):
     pass
+
+
+def describe(target: Target, state: State) -> str:
+    if state is None:
+        return "(não existe)" if isinstance(target, File) else "(padrão)"
+    if isinstance(state, dict):
+        return f"(link para {state['link']})" if "link" in state else "(arquivo)"
+    return state
 
 
 @dataclass(frozen=True)

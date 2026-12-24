@@ -3,9 +3,9 @@ import sys
 from collections.abc import Callable
 from functools import partial
 
-from linuxtosh.core.engine import ApplyError, Engine, State
+from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import File, Target, TargetError
+from linuxtosh.core.targets import Target, TargetError
 from linuxtosh.modules import MODULES, NOTICES, RADII, Changes, windows
 
 Modules = dict[str, Callable[[], Changes]]
@@ -28,14 +28,6 @@ def show_status(engine: Engine) -> int:
     for entry in entries.values():
         print(f"{entry.module}: {entry.target}")
     return 0
-
-
-def describe(target: Target, state: State) -> str:
-    if state is None:
-        return "(não existe)" if isinstance(target, File) else "(padrão)"
-    if isinstance(state, dict):
-        return f"(link para {state['link']})" if "link" in state else "(arquivo)"
-    return state
 
 
 def preview(engine: Engine, modules: Modules) -> int:
@@ -81,7 +73,7 @@ def restore(engine: Engine, module: str | None, force: bool) -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="linuxtosh")
-    commands = parser.add_subparsers(dest="command", required=True, metavar="comando")
+    commands = parser.add_subparsers(dest="command", metavar="comando", help="sem comando, abre a janela")
     commands.add_parser("estado", help="lista o que o Linuxtosh alterou")
     for name, text in (("previa", "mostra o que seria alterado"), ("aplicar", "aplica os módulos")):
         command = commands.add_parser(name, help=text)
@@ -93,6 +85,11 @@ def main(argv: list[str]) -> int:
     options = parser.parse_args(argv[1:])
     if getattr(options, "canto", None) and "janelas" not in options.modules:
         parser.error("--canto só vale com o módulo janelas")
+
+    if options.command is None:
+        # O resto precisa funcionar num terminal de texto, sem GTK.
+        from linuxtosh.app import run
+        return run()
 
     engine = Engine()
     modules = {name: MODULES[name] for name in getattr(options, "modules", ())}
