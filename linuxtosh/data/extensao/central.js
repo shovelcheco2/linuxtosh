@@ -9,7 +9,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PopupAnimation} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
-const SMALL_SLOTS = 4;
+import {Backdrop} from './desfoque.js';
+
 const PINNED_SLOTS = 6;
 const HIDE_OTHERS = 'linuxtosh-ocultar-outros';
 const CALCULATORS = ['org.gnome.Calculator.desktop', 'gnome-calculator_gnome-calculator.desktop'];
@@ -114,7 +115,9 @@ class Circle extends St.Button {
 
 // Os botões do painel original continuam existindo, escondidos; estas peças só os mostram e acionam.
 export class Central {
-    constructor(quickSettings, mediaSource) {
+    constructor(quickSettings, mediaSource, dir, glass) {
+        this._dir = dir;
+        this._glass = glass;
         this._settings = quickSettings;
         this._media = mediaSource;
         this._menu = quickSettings.menu;
@@ -129,13 +132,31 @@ export class Central {
             style_class: 'linuxtosh-central',
             orientation: Clutter.Orientation.VERTICAL,
         });
-        this._menu.box.add_child(this._box);
+        this._backdrop = new Backdrop(this._box);
+        this._layers = new St.Widget({layout_manager: new Clutter.BinLayout()});
+        this._layers.add_child(this._backdrop);
+        this._layers.add_child(this._box);
+        this._menu.box.add_child(this._layers);
         this._openId = this._menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._show('central');
+            this._syncBackdrop();
         });
+        // Fechando, o menu ainda aparece até o fim da animação.
+        this._closedId = this._menu.actor.connect('notify::mapped', () => this._syncBackdrop());
         St.Settings.get().connectObject('notify::color-scheme', () => syncStyle(this._box), this);
         this._show('central');
+    }
+
+    _syncBackdrop() {
+        const blurred = this._menu.actor.mapped && this._glass.blurs;
+        if (blurred) {
+            this._box.add_style_class_name('linuxtosh-desfocada');
+            this._backdrop.start();
+        } else {
+            this._box.remove_style_class_name('linuxtosh-desfocada');
+            this._backdrop.stop();
+        }
     }
 
     _show(page) {
@@ -173,27 +194,44 @@ export class Central {
         const focus = first('_doNotDisturb');
         const dark = first('_darkMode');
         const toggles = this._watched.filter(item => item.visible && 'title' in item);
-        const preferred = ['_bluetooth', '_rfkill', '_nightLight', '_powerProfiles'].map(first).filter(shown);
-        const rest = toggles.filter(item => ![network, focus, dark, ...preferred].includes(item));
+        const bluetooth = [first('_bluetooth')].find(shown);
+        const preferred = ['_nightLight', '_powerProfiles', '_rfkill'].map(first).filter(shown);
+        const rest = toggles.filter(item => ![network, bluetooth, focus, dark, ...preferred].includes(item));
         const pool = [...preferred, ...rest];
-        return {network, focus, dark, small: pool.slice(0, SMALL_SLOTS), others: pool.slice(SMALL_SLOTS)};
+        // Ao lado da música cabem duas cápsulas; na falta de uma, dois botões redondos.
+        const slots = 2 + (network ? 0 : 2) + (bluetooth ? 0 : 2);
+        const small = [...pool.slice(0, slots), ...preferred.slice(slots)];
+        return {network, bluetooth, focus, dark, small, others: pool.filter(item => !small.includes(item))};
     }
 
     _buildMain() {
-        const {network, focus, dark, small, others} = this._choose();
+        const {network, bluetooth, focus, dark, small, others} = this._choose();
         const circles = small.map(item => this._smallTile(item));
         const grid = stack(true);
 
-        const left = stack(true, network && this._wideTile(network), stack(false, ...circles.slice(0, 2)));
+        const left = stack(true, ...[network, bluetooth].map(
+            item => item ? this._wideTile(item) : stack(false, ...circles.splice(0, 2))));
         grid.add_child(stack(false, left, this._musicTile()));
-        grid.add_child(stack(false, focus && this._wideTile(focus, 'Foco'), ...circles.slice(2)));
+        grid.add_child(stack(false, focus && this._wideTile(focus, 'Foco'), ...circles.splice(0, 2)));
 
-        const sliders = [['_brightness', 'Tela'], ['_volumeOutput', 'Som'], ['_volumeInput', 'Microfone']]
-            .map(([name, title]) => [this._settings[name]?.quickSettingsItems[0], title])
-            .filter(([item]) => item?.visible)
-            .map(([item, title]) => this._sliderTile(item, title));
-        for (let i = 0; i < sliders.length; i += 2)
-            grid.add_child(stack(false, ...sliders.slice(i, i + 2)));
+        const calculator = CALCULATORS.map(id => Shell.AppSystem.get_default().lookup_app(id)).find(Boolean);
+        circles.push(...[
+            dark && this._smallTile(dark),
+            calculator && this._actionTile('Calculadora', 'accessories-calculator-symbolic', () => calculator.activate()),
+            this._actionTile('Capturar a tela', 'camera-photo-symbolic', () => Main.screenshotUI.open()),
+        ].filter(Boolean));
+        while (circles.length > 0)
+            grid.add_child(stack(false, ...circles.splice(0, 4)));
+
+        for (const [name, title, loudest] of [
+            ['_brightness', 'Tela', 'display-brightness-symbolic'],
+            ['_volumeOutput', 'Som', 'audio-volume-high-symbolic'],
+            ['_volumeInput', 'Microfone', null],
+        ]) {
+            const item = this._settings[name]?.quickSettingsItems[0];
+            if (item?.visible)
+                grid.add_child(this._sliderTile(item, title, loudest));
+        }
 
         if (!this._hidesOthers()) {
             const pinned = others.slice(0, PINNED_SLOTS);
@@ -201,13 +239,14 @@ export class Central {
                 grid.add_child(stack(false, ...pinned.slice(i, i + 2).map(item => this._wideTile(item))));
         }
 
-        const calculator = CALCULATORS.map(id => Shell.AppSystem.get_default().lookup_app(id)).find(Boolean);
-        grid.add_child(stack(false,
-            dark && this._smallTile(dark),
-            calculator && this._actionTile('Calculadora', 'accessories-calculator-symbolic', () => calculator.activate()),
-            this._actionTile('Capturar a tela', 'camera-photo-symbolic', () => Main.screenshotUI.open()),
-            (others.length > 0 || this._extraSliders().length > 0) &&
-                this._tileButton('Outros controles', 'view-more-symbolic', () => this._show('outros'))));
+        if (others.length > 0 || this._extraSliders().length > 0) {
+            const more = new St.Button({
+                style_class: 'linuxtosh-voltar linuxtosh-mais', can_focus: true, label: 'Outros controles',
+                x_align: Clutter.ActorAlign.CENTER,
+            });
+            more.connect('clicked', () => this._show('outros'));
+            grid.add_child(more);
+        }
         return grid;
     }
 
@@ -313,7 +352,7 @@ export class Central {
         });
     }
 
-    _sliderTile(item, title) {
+    _sliderTile(item, title, loudest = null) {
         const tile = new St.BoxLayout({
             style_class: 'linuxtosh-peca linuxtosh-regua', orientation: Clutter.Orientation.VERTICAL, x_expand: true,
         });
@@ -322,7 +361,13 @@ export class Central {
             style_class: 'linuxtosh-titulo', text: title, x_expand: true, y_align: Clutter.ActorAlign.CENTER,
         }));
         tile.add_child(header);
-        tile.add_child(sliderRow(item, title));
+        const row = sliderRow(item, title);
+        if (loudest) {
+            row.add_child(new St.Icon({
+                style_class: 'linuxtosh-ponta', icon_name: loudest, y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+        tile.add_child(row);
 
         if (this._hasMenu(item)) {
             const more = new St.Button({
@@ -333,6 +378,10 @@ export class Central {
             header.add_child(more);
         }
         return tile;
+    }
+
+    _symbol(name) {
+        return new Gio.FileIcon({file: this._dir.get_child(`${name}-symbolic.svg`)});
     }
 
     _musicTile() {
@@ -354,15 +403,15 @@ export class Central {
         const button = (name, icon, callback) => {
             const actor = new St.Button({
                 style_class: 'linuxtosh-simbolo', can_focus: true, accessible_name: name,
-                child: new St.Icon({icon_name: icon}),
+                child: new St.Icon({gicon: this._symbol(icon)}),
             });
             actor.connect('clicked', () => player && callback(player));
             controls.add_child(actor);
             return actor;
         };
-        const previous = button('Anterior', 'media-skip-backward-symbolic', p => p.previous());
-        const play = button('Tocar ou pausar', 'media-playback-start-symbolic', p => p.playPause());
-        const next = button('Próxima', 'media-skip-forward-symbolic', p => p.next());
+        const previous = button('Anterior', 'voltar', p => p.previous());
+        const play = button('Tocar ou pausar', 'tocar', p => p.playPause());
+        const next = button('Próxima', 'avancar', p => p.next());
         open.connect('clicked', () => {
             if (!player)
                 return;
@@ -388,8 +437,8 @@ export class Central {
             cover.gicon = url
                 ? new Gio.FileIcon({file: Gio.File.new_for_uri(url)})
                 : player?.app?.get_icon() ?? Gio.ThemedIcon.new('audio-x-generic-symbolic');
-            play.child.icon_name = player?.status === 'Playing'
-                ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
+            cover[player ? 'remove_style_class_name' : 'add_style_class_name']('linuxtosh-sem-capa');
+            play.child.gicon = this._symbol(player?.status === 'Playing' ? 'pausar' : 'tocar');
             for (const [actor, enabled] of [[previous, player?.canGoPrevious], [play, player], [next, player?.canGoNext]]) {
                 actor.reactive = Boolean(enabled);
                 actor.opacity = enabled ? 255 : 140;
@@ -440,10 +489,11 @@ export class Central {
         this._menu.close(PopupAnimation.NONE);
         this._returnDetail();
         this._menu.disconnect(this._openId);
+        this._menu.actor.disconnect(this._closedId);
         St.Settings.get().disconnectObject(this);
         this._media.disconnectObject(this);
         this._watched.forEach(item => item.disconnectObject(this));
-        this._box.destroy();
+        this._layers.destroy();
         delete this._menu._setDimmed;
         this._menu._grid.show();
         for (const constraint of this._menu._overlay.get_constraints()) {

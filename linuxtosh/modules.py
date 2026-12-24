@@ -377,8 +377,9 @@ def _extension(uuid: str, source: str, names: tuple[str, ...]) -> Changes:
 
 def bar(glass: str | None = None) -> Changes:
     changes = _extension(EXTENSION, "extensao", (
-        "extension.js", "aumento.js", "central.js", "dock.js", "icones.js", "indicadores.js", "menus.js",
-        "programas.js", "central-symbolic.svg", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "telacheia.js",
+        "extension.js", "aumento.js", "central.js", "desfoque.js", "dock.js", "icones.js", "indicadores.js", "menus.js",
+        "programas.js", "avancar-symbolic.svg", "central-symbolic.svg", "linuxtosh-symbolic.svg", "pausar-symbolic.svg",
+        "tocar-symbolic.svg", "voltar-symbolic.svg", "metadata.json", "stylesheet.css", "telacheia.js",
         "vidro.js"))
     options = json.dumps({"vidro": glass or glass_choice()}) + "\n"
     changes[_options("vidro.json")] = File.content(options.encode())

@@ -5,15 +5,10 @@ import St from 'gi://St';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 // Uma peça nova entra no ajuste ao usar, em stylesheet.css, uma destas cores com rgba() no fundo.
-const GLASS = ['44, 46, 58', '74, 76, 90', '243, 244, 248'];
+const GLASS = ['44, 46, 58', '74, 76, 90', '66, 65, 72', '92, 91, 99', '243, 244, 248'];
 const BAR = '20, 20, 24';
 // Já a peça que mantém a cor de menu do Shell entra pelo seletor.
 const SHELL_COLORED = ['.linuxtosh-menu .popup-menu-content'];
-// A barra translúcida não segura o texto branco sobre um fundo claro; a sombra segura.
-const BAR_SHADOW = `
-#panel.linuxtosh .panel-button { text-shadow: 0 0 3px rgba(0, 0, 0, 0.75); }
-#panel.linuxtosh .panel-button StIcon { icon-shadow: 0 0 3px rgba(0, 0, 0, 0.75); }
-`;
 const SHELL_COLORS = {light: '250, 250, 251', dark: '54, 54, 58'};
 
 // O nível que falta aqui, "quase", é o próprio stylesheet.css.
@@ -31,7 +26,6 @@ function build(css, level, variant) {
     const colors = new RegExp(`rgba\\((${[...GLASS, BAR].join('|')}), ([\\d.]+)\\)`, 'g');
     if (menu) {
         css += `${SHELL_COLORED.join(', ')} { background-color: rgba(${SHELL_COLORS[variant]}, ${menu}); }\n`;
-        css += BAR_SHADOW;
     }
     // "StWidget" dá a cada regra um pouco mais de peso: entre pesos iguais, vence a folha carregada antes.
     return css.replace(/\/\*[^]*?\*\//g, '').replace(colors, swap).replace(/([^{}]+)\{/g, (_match, selectors) =>
@@ -49,6 +43,10 @@ export class Glass {
             'notify::color-scheme', () => this._sync(),
             'notify::shell-color-scheme', () => this._sync(), this);
         this._sync();
+    }
+
+    get blurs() {
+        return this._level() === 'translucido';
     }
 
     _level() {

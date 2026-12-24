@@ -98,7 +98,9 @@ export default class LinuxtoshExtension extends Extension {
         const {panel} = Main;
         const {activities, dateMenu, quickSettings} = panel.statusArea;
         panel.add_style_class_name('linuxtosh');
-        this._central = new Central(quickSettings, dateMenu._messageList._messageView._mediaSource);
+        this._glass = new Glass(this.dir);
+        const {_mediaSource: media} = dateMenu._messageList._messageView;
+        this._central = new Central(quickSettings, media, this.dir, this._glass);
         this._indicators = new Indicators(this.uuid, quickSettings, this._central,
             new Gio.FileIcon({file: this.dir.get_child('central-symbolic.svg')}));
         this._agenda = new Agenda(dateMenu);
@@ -107,7 +109,6 @@ export default class LinuxtoshExtension extends Extension {
         this._dockStyle = new DockStyle();
         this._magnifier = new DockMagnifier();
         this._programs = new Programs();
-        this._glass = new Glass(this.dir);
         this._fullscreen = new FullscreenPanel();
 
         this._clock = dateMenu.container;
