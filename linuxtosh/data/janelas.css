@@ -125,10 +125,13 @@ windowcontrols > button.maximize:active > image {
 headerbar > windowcontrols > button.close,
 headerbar > windowcontrols > button.minimize,
 headerbar > windowcontrols > button.maximize {
-  min-width: 0;
+  min-width: 20px;
   padding: 0;
-  margin: 0 -4px;
+  margin: 0 -1px;
 }
+
+/* Nos apps web o ícone da página vem colado no último botão. */
+headerbar > windowcontrols > button.maximize { margin-right: 5px; }
 
 /* Classe que só eles usam: o primeiro botão fica a 20 px da borda, como nas outras janelas. */
 headerbar.header-bar { padding: 0 13px; }
