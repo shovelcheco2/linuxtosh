@@ -7,6 +7,8 @@ import subprocess
 import tarfile
 import tempfile
 import urllib.request
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from linuxtosh.core.errors import TargetError
@@ -36,6 +38,20 @@ FILES_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" v
 <path d="M13 23a4 4 0 0 1 4-4h9.2a4 4 0 0 1 2.9 1.2l1.7 1.8H47a4 4 0 0 1 4 4v16H13z" fill="#fff" opacity=".62"/>\
 <rect x="13" y="26.5" width="38" height="21" rx="4" fill="url(#frente)"/></svg>
 """
+
+
+@contextmanager
+def download(root: str) -> Iterator[str]:
+    """Entrega a pasta do projeto MacTahoe, apagada na saída; fica em "root" para o resultado poder ser só movido."""
+    with urllib.request.urlopen(URL, timeout=30) as response:
+        data = gzip.decompress(response.read())
+    if hashlib.sha256(data).hexdigest() != SHA256:
+        raise TargetError("o pacote do MacTahoe baixado não confere com o esperado")
+    os.makedirs(root, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".linuxtosh-", dir=root) as work:
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            archive.extractall(work, filter="data")
+        yield os.path.join(work, f"MacTahoe-icon-theme-{COMMIT}")
 
 
 @dataclass(frozen=True)
@@ -91,16 +107,8 @@ class IconTheme:
             raise TargetError(f"não foi possível instalar os ícones: {reason}") from error
 
     def _install(self) -> None:
-        with urllib.request.urlopen(URL, timeout=30) as response:
-            data = gzip.decompress(response.read())
-        if hashlib.sha256(data).hexdigest() != SHA256:
-            raise TargetError("o pacote de ícones baixado não confere com o esperado")
-        os.makedirs(self.root, exist_ok=True)
-        with tempfile.TemporaryDirectory(prefix=".linuxtosh-", dir=self.root) as work:
-            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
-                archive.extractall(work, filter="data")
-            source = os.path.join(work, f"MacTahoe-icon-theme-{COMMIT}")
-            output = os.path.join(work, "pronto")
+        with download(self.root) as source:
+            output = os.path.join(source, "pronto")
             os.mkdir(output)
             subprocess.run([os.path.join(source, "install.sh"), "-d", output, "-n", NAME],
                            check=True, capture_output=True, timeout=300)

@@ -3,14 +3,18 @@ import os
 import re
 from xml.etree import ElementTree
 import subprocess
+import tempfile
+from contextlib import contextmanager
 
 import pytest
 
 from linuxtosh.cli import main
+from linuxtosh.core.cursors import NAME as CURSORS
+from linuxtosh.core.engine import describe
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
 from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, dock, dock_size, folder_choice, font,
-                               icons, magnify_choice, speed_choice, style_choice, window_radius, windows)
+                               icons, magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
 
 
 @pytest.fixture(autouse=True)
@@ -27,6 +31,20 @@ def fake_icons(monkeypatch):
 
     monkeypatch.setattr(IconTheme, "_install", install)
     monkeypatch.setattr("linuxtosh.core.icons._refresh_cache", lambda _folder: None)
+
+
+@pytest.fixture(autouse=True)
+def fake_cursors(monkeypatch):
+    @contextmanager
+    def download(root):
+        os.makedirs(root, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=root) as source:
+            os.makedirs(os.path.join(source, "cursors", "dist", "cursors"))
+            with open(os.path.join(source, "cursors", "dist", "cursors", "left_ptr"), "w"):
+                pass
+            yield source
+
+    monkeypatch.setattr("linuxtosh.core.cursors.download", download)
 
 
 @pytest.fixture
@@ -197,3 +215,16 @@ def test_icon_style_is_kept_when_only_the_folders_change(engine):
     engine.apply("icones", icons(style="tingido"))
     engine.apply("icones", icons("verde"))
     assert (folder_choice(), style_choice()) == ("verde", "tingido")
+
+
+def test_pointer_comes_from_the_origin_and_leaves_no_trace(engine):
+    before = Setting(INTERFACE, "cursor-theme").read()
+    folder = os.path.join(os.environ["XDG_DATA_HOME"], "icons", CURSORS)
+    assert all(describe(step.target, step.desired) for step in engine.preview("seta", pointer()))
+    engine.apply("seta", pointer())
+    assert os.path.exists(os.path.join(folder, "cursors", "left_ptr"))
+    assert Setting(INTERFACE, "cursor-theme").read() == f"'{CURSORS}'"
+    assert not engine.preview("seta", pointer())
+    assert engine.restore().complete
+    assert not os.path.exists(folder)
+    assert Setting(INTERFACE, "cursor-theme").read() == before

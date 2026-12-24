@@ -12,10 +12,10 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import File, IconTheme, ShellExtension, Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, RADII,
-                               SPEEDS, accent, accent_choice, dock, dock_size, folder_choice, icons, magnify_choice,
-                               speed_choice, style_choice, window_radius, windows)
+from linuxtosh.core.targets import CursorTheme, File, IconTheme, ShellExtension, Target, TargetError
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, PRESET,
+                               PRESETS, RADII, SPEEDS, accent, accent_choice, dock, dock_size, folder_choice, icons,
+                               magnify_choice, speed_choice, style_choice, window_radius, windows)
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
@@ -24,11 +24,13 @@ TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK 4"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
+    "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
     "barra": ("Barra superior", "Translúcida, com menu do sistema e relógio à direita"),
     "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
     "fonte": ("Fonte Inter", "Na interface, nos documentos e nos títulos"),
     "dock": ("Dock", "Embaixo, centralizado e com a lixeira"),
 }
+CUSTOM = "Personalizado"
 RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
 STYLE_NAMES = {"padrao": "Padrão", "tingido": "Tingido"}
@@ -38,6 +40,7 @@ LABELS = {
     "accent-color": "Cor de destaque",
     "gtk-theme": "Tema dos apps GTK 3",
     "icon-theme": "Tema de ícones",
+    "cursor-theme": "Seta do mouse",
     "button-layout": "Posição dos botões",
     "font-name": "Fonte da interface",
     "document-font-name": "Fonte dos documentos",
@@ -60,6 +63,8 @@ def label(target: Target) -> str:
         return target.path.replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, ShellExtension):
         return "Extensão da barra"
+    if isinstance(target, CursorTheme):
+        return "Cursores MacTahoe"
     if isinstance(target, IconTheme):
         return "Ícones MacTahoe"
     return LABELS.get(target.key, str(target))
@@ -80,7 +85,12 @@ class Window(Adw.ApplicationWindow):
         self.loading = False
 
         self.switches: dict[str, Adw.SwitchRow] = {}
-        looks = Adw.PreferencesGroup(title="Aparência", description="Nada muda antes de você revisar e confirmar.")
+        self.preset = Adw.ComboRow(title="Estilo pronto", subtitle="Liga tudo e escolhe cores e cantos",
+                                   model=Gtk.StringList.new([CUSTOM, *PRESETS]))
+        self.preset.connect("notify::selected", self._on_preset)
+        ready = Adw.PreferencesGroup(description="Nada muda antes de você revisar e confirmar.")
+        ready.add(self.preset)
+        looks = Adw.PreferencesGroup(title="Aparência")
         for module, (title, subtitle) in TITLES.items():
             row = Adw.SwitchRow(title=title, subtitle=subtitle)
             row.connect("notify::active", self._on_changed)
@@ -111,6 +121,7 @@ class Window(Adw.ApplicationWindow):
         original.add(self.undo)
 
         self.page = Adw.PreferencesPage()
+        self.page.add(ready)
         self.page.add(looks)
         self.page.add(original)
 
@@ -186,9 +197,36 @@ class Window(Adw.ApplicationWindow):
                 steps.append(Step(target, current, entry.before, fingerprint(current) not in entry.written))
         return steps
 
+    def _look(self) -> tuple:
+        return (RADII[self.radius.get_selected()], list(ACCENTS)[self.accent.get_selected()],
+                list(FOLDERS)[self.folders.get_selected()], ICON_STYLES[self.style.get_selected()])
+
+    def _show_preset(self) -> None:
+        complete = all(row.get_active() for row in self.switches.values())
+        looks = [(radius, *PRESET.values()) for radius in PRESETS.values()]
+        self.loading = True
+        self.preset.set_selected(looks.index(self._look()) + 1 if complete and self._look() in looks else 0)
+        self.loading = False
+
+    def _on_preset(self, *_args) -> None:
+        if self.loading:
+            return
+        # O tamanho e a animação do dock são gosto de cada um: o estilo não mexe neles.
+        if self.preset.get_selected():
+            self.loading = True
+            for row in self.switches.values():
+                row.set_active(True)
+            self.radius.set_selected(RADII.index(PRESETS[self.preset.get_selected_item().get_string()]))
+            self.accent.set_selected(list(ACCENTS).index(PRESET["destaque"]))
+            self.folders.set_selected(list(FOLDERS).index(PRESET["pastas"]))
+            self.style.set_selected(ICON_STYLES.index(PRESET["estilo"]))
+            self.loading = False
+        self._on_changed()
+
     def _on_changed(self, *_args) -> None:
         if self.loading:
             return
+        self._show_preset()
         try:
             self.review.set_sensitive(bool(self.pending()))
         except ERRORS:

@@ -10,10 +10,11 @@ gi.require_version("Pango", "1.0")
 
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
+from linuxtosh.core.cursors import NAME as CURSORS, VERSION as CURSORS_VERSION
 from linuxtosh.core.engine import State
 from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
-from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import CursorTheme, File, IconTheme, Setting, ShellExtension, Target, TargetError
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -209,10 +210,21 @@ def icons(folders: str | None = None, style: str | None = None) -> Changes:
     }
 
 
+def pointer() -> Changes:
+    return {
+        CursorTheme(os.path.join(GLib.get_user_data_dir(), "icons")): CURSORS_VERSION,
+        Setting(INTERFACE, "cursor-theme"): f"'{CURSORS}'",
+    }
+
+
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
-    "cor": accent, "icones": icons,
+    "cor": accent, "icones": icons, "seta": pointer,
 }
+
+# Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
+PRESETS = {"Golden Gate": 20, "Tahoe": 26, "Clássico": 10}
+PRESET = {"destaque": "azul", "pastas": "claro", "estilo": "padrao"}
 
 NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
@@ -222,4 +234,6 @@ NOTICES = {
     "icones": "O estilo tingido só funciona com a barra superior ligada. "
               "Na primeira vez, baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
               "Para personalizar pastas pelo botão direito, feche e abra o Arquivos.",
+    "seta": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
+            "A seta nova aparece quando o ponteiro passa de uma janela para outra.",
 }

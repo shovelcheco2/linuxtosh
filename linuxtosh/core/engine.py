@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 
 from linuxtosh.core.registry import Entry, Registry
-from linuxtosh.core.targets import File, IconTheme, Target, TargetError
+from linuxtosh.core.targets import CursorTheme, File, IconTheme, Target, TargetError
 
 State = str | dict | None
 
@@ -21,9 +21,11 @@ class ApplyError(Exception):
 
 def describe(target: Target, state: State) -> str:
     if state is None:
-        return "(não existe)" if isinstance(target, (File, IconTheme)) else "(padrão)"
+        return "(não existe)" if isinstance(target, (File, IconTheme, CursorTheme)) else "(padrão)"
     if isinstance(state, dict):
         return f"(link para {state['link']})" if "link" in state else "(arquivo)"
+    if isinstance(target, CursorTheme):
+        return f"versão {state}"
     if isinstance(target, IconTheme):
         color = state.split()[1]
         return "MacTahoe" if color == "original" else f"MacTahoe com pastas {color}"

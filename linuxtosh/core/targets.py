@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from gi.repository import Gio, GLib
 
 from linuxtosh.core.errors import TargetError
+from linuxtosh.core.cursors import CursorTheme
 from linuxtosh.core.icons import IconTheme
 
 
@@ -169,7 +170,7 @@ class ShellExtension:
         return {"tipo": "extensao", "uuid": self.uuid}
 
 
-Target = Setting | File | ShellExtension | IconTheme
+Target = Setting | File | ShellExtension | IconTheme | CursorTheme
 
 
 def from_dict(data: dict) -> Target:
@@ -181,4 +182,6 @@ def from_dict(data: dict) -> Target:
         return ShellExtension(data["uuid"])
     if data["tipo"] == "icones":
         return IconTheme(data["raiz"])
+    if data["tipo"] == "cursores":
+        return CursorTheme(data["raiz"])
     raise ValueError(data["tipo"])
