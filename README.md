@@ -21,14 +21,16 @@ Desinstalar: `./instalar.sh --remover`. As alterações são desfeitas antes; se
 
 Ubuntu 26.04 com GNOME 50 em Wayland.
 
+Os botões de janela do macOS valem também no Brave, Chrome, Chromium e Edge, incluindo os apps web; feche-os antes de aplicar ou restaurar. Vivaldi e Opera desenham a própria barra e ficam como estão.
+
 Com o módulo de ícones, os programas Qt 6 em Wayland ganham os botões de janela coloridos; o contorno cinza e o espaçamento são do Qt e permanecem.
 
 ## Desenvolvimento
 
 ```bash
 python3 -m linuxtosh             # abre a janela
-python3 -m linuxtosh previa cor icones seta janelas firefox botoes fonte dock barra    # mostra o que mudaria
-python3 -m linuxtosh aplicar cor icones seta janelas firefox botoes fonte dock barra
+python3 -m linuxtosh previa cor icones seta janelas firefox navegadores botoes fonte dock barra    # mostra o que mudaria
+python3 -m linuxtosh aplicar cor icones seta janelas firefox navegadores botoes fonte dock barra
 python3 -m linuxtosh aplicar janelas --canto 10    # 16 (padrão), 26 ou 10
 python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro --estilo padrao
 python3 -m linuxtosh aplicar dock --tamanho 44 --aumento minimo --velocidade normal

@@ -124,6 +124,9 @@ headerbar > windowcontrols > button.maximize {
   margin: 0 -4px;
 }
 
+/* Classe que só eles usam: o primeiro botão fica a 20 px da borda, como nas outras janelas. */
+headerbar.header-bar { padding: 0 13px; }
+
 headerbar > windowcontrols > button.close > image,
 headerbar > windowcontrols > button.minimize > image,
 headerbar > windowcontrols > button.maximize > image {

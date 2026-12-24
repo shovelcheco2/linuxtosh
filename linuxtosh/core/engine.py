@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 
 from linuxtosh.core.registry import Entry, Registry
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, Target, TargetError
+from linuxtosh.core.targets import CursorTheme, File, IconTheme, JsonKey, Target, TargetError, close_first
 
 State = str | dict | None
 
@@ -29,6 +29,8 @@ def describe(target: Target, state: State) -> str:
     if isinstance(target, IconTheme):
         color = state.split()[1]
         return "MacTahoe" if color == "original" else f"MacTahoe com pastas {color}"
+    if isinstance(target, JsonKey) and target.keys[-1] == "system_theme":
+        return {"0": "clássico", "1": "GTK", "2": "Qt"}.get(state, state)
     return state
 
 
@@ -84,6 +86,10 @@ class Engine:
             previous = self.registry.load()
             steps = [step for step in self._plan(previous, module, changes)
                      if step.target in changes or not step.changed_by_user]
+            programs = dict.fromkeys(step.target.program for step in steps
+                                     if isinstance(step.target, JsonKey) and step.target.in_use())
+            if programs:
+                raise ApplyError(close_first(list(programs)))
             entries = deepcopy(previous)
             for step in steps:
                 if step.target in changes:

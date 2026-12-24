@@ -76,3 +76,9 @@ headerbar > box.left,
 .titlebar > box.left { margin-left: 7px; }
 headerbar > box.right,
 .titlebar > box.right { margin-right: 7px; }
+
+/* Navegadores em flatpak e snap. Só eles usam estes nomes, e sem a folga cortam a beirada do último botão. */
+headerbar.header-bar { padding: 0 13px; }
+windowcontrols > button.titlebutton.close,
+windowcontrols > button.titlebutton.minimize,
+windowcontrols > button.titlebutton.maximize { margin: 0 2px; }
