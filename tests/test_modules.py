@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from linuxtosh.core.targets import File, Setting, TargetError
-from linuxtosh.modules import DOCK, INTERFACE, MODULES, WINDOWS, font, windows
+from linuxtosh.modules import DOCK, INTERFACE, MODULES, WINDOWS, font, window_radius, windows
 
 
 @pytest.fixture
@@ -68,3 +68,14 @@ def test_windows_refuse_linked_css(gtk_css):
     os.symlink("/outro/tema/gtk.css", gtk_css)
     with pytest.raises(TargetError):
         windows()
+
+
+def test_windows_remember_radius(engine, gtk_css):
+    engine.apply("janelas", windows(10))
+    assert window_radius() == 10
+    assert engine.apply("janelas", windows()) == []
+    engine.apply("janelas", windows(26))
+    assert window_radius() == 26
+    assert engine.restore().complete
+    assert window_radius() == 20
+    open(gtk_css, "w").close()

@@ -16,6 +16,7 @@ Ubuntu 26.04 com GNOME 50 em Wayland.
 ```bash
 python3 -m linuxtosh previa botoes fonte dock janelas    # mostra o que mudaria
 python3 -m linuxtosh aplicar botoes fonte dock janelas
+python3 -m linuxtosh aplicar janelas --canto 10    # 20 (padrão), 26 ou 10
 python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
 python3 -m linuxtosh restaurar   # desfaz as alterações
 python3 -m pytest tests

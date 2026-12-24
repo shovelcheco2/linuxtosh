@@ -1,5 +1,6 @@
 import base64
 import os
+import re
 from collections.abc import Callable
 
 import gi
@@ -21,6 +22,10 @@ DATA = os.path.join(os.path.dirname(__file__), "data")
 FONT_SOURCE = os.path.join(DATA, "fontes")
 
 THEME_IMPORT = b'@import url("linuxtosh.css");\n'
+
+# Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
+RADII = (20, 26, 10)
+RADIUS = re.compile(rb"(--window-radius: )(\d+)(px)")
 
 Changes = dict[Target, State]
 
@@ -57,9 +62,21 @@ def dock() -> Changes:
     }
 
 
-def windows() -> Changes:
-    folder = os.path.join(GLib.get_user_config_dir(), "gtk-4.0")
-    entry = File(os.path.join(folder, "gtk.css"))
+def _theme_file() -> File:
+    return File(os.path.join(GLib.get_user_config_dir(), "gtk-4.0", "linuxtosh.css"))
+
+
+def window_radius() -> int:
+    """O canto do tema aplicado ou, sem ele, o padrão."""
+    state = _theme_file().read() or {}
+    found = RADIUS.search(base64.b64decode(state.get("conteudo", "")))
+    radius = int(found[2]) if found else 0
+    return radius if radius in RADII else RADII[0]
+
+
+def windows(radius: int | None = None) -> Changes:
+    theme = _theme_file()
+    entry = File(os.path.join(os.path.dirname(theme.path), "gtk.css"))
     current = entry.read() or File.content(b"")
     if "link" in current:
         raise TargetError(f"{entry}: é um link, provavelmente de outro tema. Remova-o antes de aplicar as janelas")
@@ -68,8 +85,8 @@ def windows() -> Changes:
         # O CSS só aceita @import antes de qualquer regra.
         css = THEME_IMPORT + css
     with open(os.path.join(DATA, "janelas.css"), "rb") as file:
-        theme = File.content(file.read())
-    return {File(os.path.join(folder, "linuxtosh.css")): theme, entry: File.content(css, current["modo"])}
+        rules = RADIUS.sub(rb"\g<1>%d\g<3>" % (radius or window_radius()), file.read())
+    return {theme: File.content(rules), entry: File.content(css, current["modo"])}
 
 
 MODULES: dict[str, Callable[[], Changes]] = {

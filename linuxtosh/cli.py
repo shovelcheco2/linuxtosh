@@ -1,10 +1,14 @@
 import argparse
 import sys
+from collections.abc import Callable
+from functools import partial
 
 from linuxtosh.core.engine import ApplyError, Engine, State
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import File, Target, TargetError
-from linuxtosh.modules import MODULES, NOTICES
+from linuxtosh.modules import MODULES, NOTICES, RADII, Changes, windows
+
+Modules = dict[str, Callable[[], Changes]]
 
 
 def ask(target: Target) -> bool:
@@ -34,9 +38,9 @@ def describe(target: Target, state: State) -> str:
     return state
 
 
-def preview(engine: Engine, modules: list[str]) -> int:
-    for module in modules:
-        steps = engine.preview(module, MODULES[module]())
+def preview(engine: Engine, modules: Modules) -> int:
+    for module, changes in modules.items():
+        steps = engine.preview(module, changes())
         if not steps:
             print(f"{module}: nada a mudar")
         for step in steps:
@@ -45,11 +49,11 @@ def preview(engine: Engine, modules: list[str]) -> int:
     return 0
 
 
-def apply(engine: Engine, modules: list[str]) -> int:
+def apply(engine: Engine, modules: Modules) -> int:
     result = 0
-    for module in modules:
+    for module, changes in modules.items():
         try:
-            steps = engine.apply(module, MODULES[module]())
+            steps = engine.apply(module, changes())
         except (ApplyError, TargetError) as error:
             print(f"{module}: não aplicado. {error}", file=sys.stderr)
             result = 1
@@ -82,19 +86,25 @@ def main(argv: list[str]) -> int:
     for name, text in (("previa", "mostra o que seria alterado"), ("aplicar", "aplica os módulos")):
         command = commands.add_parser(name, help=text)
         command.add_argument("modules", nargs="+", choices=MODULES, metavar="módulo", help=", ".join(MODULES))
+        command.add_argument("--canto", type=int, choices=RADII, help="canto das janelas, em px; sem isto, mantém o atual")
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
     options = parser.parse_args(argv[1:])
+    if getattr(options, "canto", None) and "janelas" not in options.modules:
+        parser.error("--canto só vale com o módulo janelas")
 
     engine = Engine()
+    modules = {name: MODULES[name] for name in getattr(options, "modules", ())}
+    if "janelas" in modules:
+        modules["janelas"] = partial(windows, options.canto)
     try:
         if options.command == "estado":
             return show_status(engine)
         if options.command == "previa":
-            return preview(engine, options.modules)
+            return preview(engine, modules)
         if options.command == "aplicar":
-            return apply(engine, options.modules)
+            return apply(engine, modules)
         return restore(engine, options.modulo, options.forcar)
     except (RegistryError, ApplyError, TargetError) as error:
         print(error, file=sys.stderr)
