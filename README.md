@@ -25,6 +25,10 @@ Os botões de janela do macOS valem também no Brave, Chrome, Chromium e Edge, i
 
 No VS Code (e no VSCodium, Cursor e Windsurf), a barra de título passa a ser a do sistema, e os menus ficam no botão de três linhas. No Obsidian, os botões vêm de um snippet CSS gravado em cada cofre, que só vale no Linux; feche o programa antes de aplicar ou restaurar.
 
+Com o módulo de ícones, os programas Qt 6 em Wayland ganham os botões de janela coloridos; o contorno cinza e o espaçamento são do Qt e permanecem.
+
+O que o módulo do Firefox faz vale também para o Thunderbird, o Zen, o LibreWolf, o Floorp e o Waterfox, quando houver perfil deles.
+
 ## Desenvolvimento
 
 ```bash

@@ -18,8 +18,8 @@ from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconThe
                                     ShellExtension, Target, TargetError)
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
-                               firefox, folder_choice, glass_choice, icons, magnify_choice, speed_choice, style_choice,
-                               window_radius, windows)
+                               firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, speed_choice,
+                               style_choice, window_radius, windows)
 from linuxtosh.suggestions import Suggestions, read_machine, suggest
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
@@ -28,7 +28,8 @@ ERRORS = (ApplyError, RegistryError, TargetError)
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK"),
     "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
-    "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
+    "firefox": (", ".join(dict.fromkeys(gecko_profiles().values())) or "Firefox",
+                "Botões, cantos e cores iguais aos das janelas"),
     "navegadores": ("Brave, Chrome e Edge", "Botões de janela do macOS, também nos apps web"),
     "editores": ("VS Code e Obsidian", "Botões de janela do macOS"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),

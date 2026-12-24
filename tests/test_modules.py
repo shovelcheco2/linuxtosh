@@ -8,16 +8,17 @@ import tempfile
 from contextlib import contextmanager
 
 import pytest
-from gi.repository import GLib
+from gi.repository import GdkPixbuf, GLib
 
 import linuxtosh.modules
 from linuxtosh.cli import main
 from linuxtosh.core.cursors import NAME as CURSORS
 from linuxtosh.core.engine import describe
+from linuxtosh.core.icons import WINDOW_BUTTONS
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, JsonKey, Setting, ShellExtension, TargetError
 from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, browsers, dock,
-                               dock_size, firefox, firefox_profiles, folder_choice, font, glass_choice, icons,
+                               dock_size, firefox, gecko_profiles, folder_choice, font, glass_choice, icons,
                                magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
 
 
@@ -28,6 +29,13 @@ def fake_icons(monkeypatch):
         for folder in (main, light, dark):
             os.makedirs(os.path.join(folder, "places", "scalable"))
         os.makedirs(os.path.join(main, "apps", "scalable"))
+        for folder in (main, light, dark):
+            write(os.path.join(folder, "index.theme"), "[Icon Theme]\nDirectories=actions/symbolic\n")
+        for folder in (main, dark):
+            for button in WINDOW_BUTTONS:
+                write(os.path.join(folder, "actions", "symbolic", f"window-{button}-symbolic.svg"),
+                      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M4 4h8v8H4z"/></svg>')
+            os.symlink("window-close-symbolic.svg", os.path.join(folder, "actions", "symbolic", "close-symbolic.svg"))
         for name, color in (("molde", "#006efd"), ("original", "#7cc1ea")):
             os.makedirs(os.path.join(main, ".pastas", name))
             with open(os.path.join(main, ".pastas", name, "folder.svg"), "w") as file:
@@ -205,7 +213,7 @@ def test_firefox_without_profile_changes_nothing(engine, capsys):
 
 
 def test_firefox_leaves_clean_profile_clean(engine, firefox_profile):
-    assert firefox_profiles() == [firefox_profile] and available("firefox")
+    assert list(gecko_profiles()) == [firefox_profile] and available("firefox")
     engine.apply("firefox", firefox(10))
     assert sorted(os.listdir(os.path.join(firefox_profile, "chrome"))) == ["linuxtosh.css", "userChrome.css"]
     assert "--window-radius: 10px" in read(os.path.join(firefox_profile, "chrome", "linuxtosh.css"))
@@ -224,6 +232,28 @@ def test_firefox_size_does_not_follow_the_text(engine, firefox_profile):
         assert engine.preview("firefox", firefox()) == []
     finally:
         size.write(before)
+
+
+@pytest.mark.parametrize("app, folder", [
+    ("Thunderbird", ".config/thunderbird"), ("Thunderbird", "snap/thunderbird/common/.thunderbird"),
+    ("Zen", ".var/app/app.zen_browser.zen/.zen"), ("LibreWolf", ".config/librewolf/librewolf"),
+    ("LibreWolf", ".var/app/io.gitlab.librewolf-community/.librewolf"), ("Floorp", ".floorp"),
+    ("Waterfox", ".var/app/net.waterfox.waterfox/.waterfox")])
+def test_firefox_reaches_the_apps_built_on_it(engine, app, folder):
+    # XDG_CONFIG_HOME dos testes fica fora do $HOME.
+    home, config = os.environ["HOME"], os.environ["XDG_CONFIG_HOME"]
+    root = os.path.join(config, folder[8:]) if folder.startswith(".config/") else os.path.join(home, folder)
+    profile = os.path.join(root, "teste.default")
+    os.makedirs(profile)
+    write(os.path.join(root, "profiles.ini"), "[Profile0]\nName=x\nIsRelative=1\nPath=teste.default\n")
+    try:
+        assert gecko_profiles() == {profile: app}
+        engine.apply("firefox", firefox())
+        assert sorted(os.listdir(os.path.join(profile, "chrome"))) == ["linuxtosh.css", "userChrome.css"]
+        assert engine.restore().complete
+        assert os.listdir(profile) == []
+    finally:
+        shutil.rmtree(root)
 
 
 def test_firefox_keeps_user_files(engine, firefox_profile):
@@ -316,6 +346,30 @@ def test_files_icon_follows_folder_color_and_old_install_is_repainted(engine):
     engine.apply("icones", icons())
     with open(tile) as file:
         assert FOLDERS["rosa"] in file.read()
+
+
+def test_qt_gets_colored_buttons_and_gtk_keeps_the_glyph(engine):
+    themes = os.path.join(os.environ["XDG_DATA_HOME"], "icons")
+    for theme in ("Linuxtosh", "Linuxtosh-light", "Linuxtosh-dark"):
+        shutil.rmtree(os.path.join(themes, theme), ignore_errors=True)
+    engine.apply("icones", icons())
+    engine.apply("icones", icons("rosa"))
+    for theme in ("Linuxtosh", "Linuxtosh-light", "Linuxtosh-dark"):
+        root = os.path.join(themes, theme)
+        index = read(os.path.join(root, "index.theme"))
+        assert index.count("[janela/16@2x]") == 1
+        for button, color in WINDOW_BUTTONS.items():
+            name = f"window-{button}-symbolic"
+            assert f"rgb({color})" in read(os.path.join(root, "janela", "16@1x", name + ".svg"))
+            assert not os.path.exists(os.path.join(root, "actions", "symbolic", name + ".svg"))
+            for directory, size in (("16@1x", 16), ("16@2x", 32), ("64@1x", 64)):
+                png = GdkPixbuf.Pixbuf.new_from_file(os.path.join(root, "janela", directory, name + ".symbolic.png"))
+                assert png.get_width() == size
+                assert max(png.get_pixels()[0::4]) == 0 and max(png.get_pixels()[3::4]) > 0
+    for theme in ("Linuxtosh", "Linuxtosh-dark"):
+        assert "<path" in read(os.path.join(themes, theme, "actions", "symbolic", "close-symbolic.svg"))
+    assert engine.restore(overwrite=lambda _target: True).complete
+    assert not os.path.exists(os.path.join(themes, "Linuxtosh-dark"))
 
 
 def test_magnify_is_remembered_and_broken_file_is_ignored(engine):

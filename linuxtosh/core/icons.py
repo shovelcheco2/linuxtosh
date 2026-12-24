@@ -8,8 +8,13 @@ import tarfile
 import tempfile
 import urllib.request
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
+
+import gi
+
+gi.require_version("GdkPixbuf", "2.0")
+from gi.repository import GdkPixbuf, GLib
 
 from linuxtosh.core.errors import TargetError
 from linuxtosh.core.folders import FOLDERS, SYMBOLS, icon_name, with_symbol
@@ -25,7 +30,7 @@ MARKER = ".linuxtosh"
 SOURCES = ".pastas"
 TEMPLATE_COLOR = "#006efd"
 # Muda quando o que é desenhado aqui muda, para uma instalação antiga ser repintada sem baixar de novo.
-VERSION = f"{COMMIT[:7]}.3"
+VERSION = f"{COMMIT[:7]}.4"
 
 FILES_COLOR = "#56a9e6"
 FILES_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs>\
@@ -37,6 +42,15 @@ FILES_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" v
 <rect x="4" y="4" width="56" height="56" rx="13" fill="url(#luz)"/>\
 <path d="M13 23a4 4 0 0 1 4-4h9.2a4 4 0 0 1 2.9 1.2l1.7 1.8H47a4 4 0 0 1 4 4v16H13z" fill="#fff" opacity=".62"/>\
 <rect x="13" y="26.5" width="38" height="21" rx="4" fill="url(#frente)"/></svg>
+"""
+
+# A decoração do Qt 6 no Wayland não lê CSS: procura window-*-symbolic.svg em qualquer pasta do tema.
+# O GTK prefere o .symbolic.png vizinho, então o círculo aparece só no Qt.
+WINDOW_BUTTONS = {"close": "255,95,87", "minimize": "254,188,46", "maximize": "40,200,64", "restore": "40,200,64"}
+# Um tamanho por pasta: o PNG ampliado pelo GTK fica borrado.
+WINDOW_DIRS = {f"janela/{size}@{scale}x": (size, scale) for size in (16, 24, 32, 48, 64) for scale in (1, 2)}
+WINDOW_SVG = """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">\
+<circle cx="8" cy="8" r="6" fill="rgb({color})"/></svg>
 """
 
 
@@ -99,7 +113,7 @@ class IconTheme:
             self._paint(color)
             with open(self._marker(), "w", encoding="utf-8") as file:
                 file.write(state)
-        except (OSError, tarfile.TarError, EOFError, subprocess.SubprocessError) as error:
+        except (OSError, tarfile.TarError, EOFError, subprocess.SubprocessError, GLib.Error) as error:
             if current is None:
                 for folder in self._folders():
                     shutil.rmtree(folder, ignore_errors=True)
@@ -150,16 +164,69 @@ class IconTheme:
                     file.write(drawing)
         with open(os.path.join(main, "apps", "scalable", "file-manager.svg"), "w", encoding="utf-8") as file:
             file.write(FILES_ICON.format(color=FILES_COLOR if color == "original" else color))
-        for folder in (main, dark):
+        self._window_buttons()
+        for folder in self._folders():
             # O GTK só relê o tema quando a data da pasta raiz muda.
             os.utime(folder)
             _refresh_cache(folder)
+
+    def _window_buttons(self) -> None:
+        main, _, dark = self._folders()
+        kept = os.path.join(main, SOURCES, "janela")
+        os.makedirs(kept, exist_ok=True)
+        for button, color in WINDOW_BUTTONS.items():
+            name = f"window-{button}-symbolic"
+            glyph = os.path.join(kept, name + ".svg")
+            if not os.path.exists(glyph):
+                shutil.copy(os.path.join(main, "actions", "symbolic", name + ".svg"), glyph)
+            # O Qt fica com o primeiro arquivo que achar, em ordem imprevisível: o desenho original sai.
+            for folder in (main, dark):
+                original = os.path.join(folder, "actions", "symbolic", name + ".svg")
+                for icon in os.scandir(os.path.dirname(original)):
+                    # Outros nomes, como close-symbolic, são links para ele.
+                    if icon.is_symlink() and os.path.realpath(icon.path) == os.path.realpath(original):
+                        os.remove(icon.path)
+                        shutil.copy(glyph, icon.path)
+                with suppress(FileNotFoundError):
+                    os.remove(original)
+            for folder in self._folders():
+                for directory, (size, scale) in WINDOW_DIRS.items():
+                    path = os.path.join(folder, directory, name)
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path + ".svg", "w", encoding="utf-8") as file:
+                        file.write(WINDOW_SVG.format(color=color))
+                    _symbolic_png(glyph, size * scale, path + ".symbolic.png")
+        for folder in self._folders():
+            _list_directories(os.path.join(folder, "index.theme"))
 
     def missing_parents(self) -> list[str]:
         return []
 
     def to_dict(self) -> dict:
         return {"tipo": "icones", "raiz": self.root}
+
+
+def _symbolic_png(source: str, size: int, target: str) -> None:
+    """O PNG simbólico guarda em preto o que o GTK deve pintar com a cor do texto."""
+    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_size(source, size, size)
+    pixels = bytearray(pixbuf.get_pixels())
+    for channel in range(3):
+        pixels[channel::4] = bytes(len(pixels) // 4)
+    black = GdkPixbuf.Pixbuf.new_from_bytes(GLib.Bytes.new(bytes(pixels)), pixbuf.get_colorspace(), True, 8,
+                                            size, size, pixbuf.get_rowstride())
+    black.savev(target, "png", [], [])
+
+
+def _list_directories(index: str) -> None:
+    with open(index, encoding="utf-8") as file:
+        text = file.read()
+    if f"[{next(iter(WINDOW_DIRS))}]" in text:
+        return
+    text = text.replace("Directories=", f"Directories={','.join(WINDOW_DIRS)},", 1)
+    for directory, (size, scale) in WINDOW_DIRS.items():
+        text += f"\n[{directory}]\nSize={size}\nScale={scale}\nContext=Actions\nType=Fixed\n"
+    with open(index, "w", encoding="utf-8") as file:
+        file.write(text)
 
 
 def _refresh_cache(folder: str) -> None:
