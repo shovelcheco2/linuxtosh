@@ -11,6 +11,16 @@ Em desenvolvimento, ainda sem versão para instalar.
 
 Ubuntu 26.04 com GNOME 50 em Wayland.
 
+## Desenvolvimento
+
+```bash
+python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
+python3 -m linuxtosh restaurar   # desfaz as alterações
+python3 -m pytest tests
+```
+
+Os testes usam um dconf e uma pasta pessoal temporários, sem tocar nas configurações do usuário.
+
 ## Créditos
 
 Desenvolvido com auxílio de ferramentas de IA.

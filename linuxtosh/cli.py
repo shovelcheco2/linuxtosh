@@ -1,0 +1,59 @@
+import argparse
+import sys
+
+from linuxtosh.core.engine import Engine
+from linuxtosh.core.registry import RegistryError
+from linuxtosh.core.targets import Target
+
+
+def ask(target: Target) -> bool:
+    if not sys.stdin.isatty():
+        return False
+    try:
+        answer = input(f"{target} foi mudado depois do Linuxtosh. Voltar ao valor original? [s/N] ")
+    except EOFError:
+        return False
+    return answer.strip().lower() in ("s", "sim")
+
+
+def show_status(engine: Engine) -> int:
+    entries = engine.registry.load()
+    if not entries:
+        print("Nada alterado pelo Linuxtosh.")
+    for entry in entries.values():
+        print(f"{entry.module}: {entry.target}")
+    return 0
+
+
+def restore(engine: Engine, module: str | None, force: bool) -> int:
+    report = engine.restore(module, (lambda target: True) if force else ask)
+    for target in report.restored:
+        print(f"Restaurado: {target}")
+    for target in report.kept:
+        print(f"Mantido, porque foi mudado depois: {target}", file=sys.stderr)
+    for _, message in report.failed:
+        print(f"Falhou: {message}", file=sys.stderr)
+    if report.kept:
+        print("Para voltar tudo ao original: linuxtosh restaurar --forcar", file=sys.stderr)
+    if report.complete and not report.restored:
+        print("Nada para restaurar.")
+    return 0 if report.complete else 1
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="linuxtosh")
+    commands = parser.add_subparsers(dest="command", required=True, metavar="comando")
+    commands.add_parser("estado", help="lista o que o Linuxtosh alterou")
+    undo = commands.add_parser("restaurar", help="desfaz as alterações")
+    undo.add_argument("--modulo", help="desfaz só este módulo")
+    undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
+    options = parser.parse_args(argv[1:])
+
+    engine = Engine()
+    try:
+        if options.command == "estado":
+            return show_status(engine)
+        return restore(engine, options.modulo, options.forcar)
+    except RegistryError as error:
+        print(error, file=sys.stderr)
+        return 1
