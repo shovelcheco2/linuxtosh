@@ -21,8 +21,8 @@ class Entry:
     module: str
     target: Target
     before: str | dict | None
-    # Mais de um valor só enquanto uma troca está no meio do caminho.
-    written: list
+    # Impressões digitais do que foi gravado. Mais de uma só enquanto uma troca está no meio do caminho.
+    written: list[str]
     created_dirs: list[str] = field(default_factory=list)
 
 

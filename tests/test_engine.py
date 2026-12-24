@@ -4,7 +4,7 @@ import subprocess
 import pytest
 
 from linuxtosh import cli
-from linuxtosh.core.engine import ApplyError, Engine
+from linuxtosh.core.engine import ApplyError, Engine, fingerprint
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import File, Setting, TargetError
 
@@ -156,7 +156,7 @@ def test_unknown_key_does_not_block_other_items(engine):
     entries = engine.registry.load()
     ghost = Setting("org.exemplo.Sumiu", "x")
     entry = entries[CLOCK]
-    entries[ghost] = type(entry)("m", ghost, None, ["1"])
+    entries[ghost] = type(entry)("m", ghost, None, [fingerprint("1")])
     engine.registry.save(entries)
     report = engine.restore()
     assert report.restored == [CLOCK] and [target for target, _ in report.failed] == [ghost]

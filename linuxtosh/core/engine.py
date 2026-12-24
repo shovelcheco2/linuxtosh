@@ -1,3 +1,5 @@
+import hashlib
+import json
 import os
 from collections.abc import Callable, Mapping
 from copy import deepcopy
@@ -7,6 +9,10 @@ from linuxtosh.core.registry import Entry, Registry
 from linuxtosh.core.targets import Target, TargetError
 
 State = str | dict | None
+
+
+def fingerprint(state: State) -> str:
+    return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
 class ApplyError(Exception):
@@ -47,7 +53,7 @@ class Engine:
                 raise ApplyError(f"{target} já é controlado pelo módulo {entry.module}.")
             current, desired = target.read(), target.normalize(state)
             if current != desired:
-                changed = entry is not None and current != entry.before and current not in entry.written
+                changed = entry is not None and current != entry.before and fingerprint(current) not in entry.written
                 steps.append(Step(target, current, desired, changed))
         # O que o módulo escreveu antes e não quer mais volta ao original.
         for entry in reversed(entries.values()):
@@ -55,7 +61,8 @@ class Engine:
                 continue
             current = entry.target.read()
             if current != entry.before:
-                steps.append(Step(entry.target, current, entry.before, current not in entry.written))
+                steps.append(Step(entry.target, current, entry.before,
+                                  fingerprint(current) not in entry.written))
         return steps
 
     def apply(self, module: str, changes: Mapping[Target, State]) -> list[Step]:
@@ -88,7 +95,7 @@ class Engine:
                     if state == entry.before:
                         del entries[target]
                     elif target in changes:
-                        entry.written = [state]
+                        entry.written = [fingerprint(state)]
             self.registry.save(entries)
             return steps
 
@@ -99,7 +106,7 @@ class Engine:
             entry = entries[step.target] = Entry(module, step.target, step.current, [])
         elif step.changed_by_user:
             entry.before = step.current
-        entry.written.append(step.desired)
+        entry.written.append(fingerprint(step.desired))
         entry.created_dirs += [path for path in step.target.missing_parents() if path not in entry.created_dirs]
 
     def _roll_back(self, done: list[Step], entries: dict[Target, Entry], previous: dict[Target, Entry],
@@ -135,7 +142,7 @@ class Engine:
                 try:
                     current = target.read()
                     if current != entry.before:
-                        if current not in entry.written and not overwrite(target):
+                        if fingerprint(current) not in entry.written and not overwrite(target):
                             report.kept.append(target)
                             continue
                         target.write(entry.before)

@@ -14,6 +14,8 @@ Ubuntu 26.04 com GNOME 50 em Wayland.
 ## Desenvolvimento
 
 ```bash
+python3 -m linuxtosh previa botoes fonte dock    # mostra o que mudaria
+python3 -m linuxtosh aplicar botoes fonte dock
 python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
 python3 -m linuxtosh restaurar   # desfaz as alterações
 python3 -m pytest tests
@@ -24,6 +26,8 @@ Os testes usam um dconf e uma pasta pessoal temporários, sem tocar nas configur
 ## Créditos
 
 Desenvolvido com auxílio de ferramentas de IA.
+
+Fonte [Inter](https://github.com/rsms/inter) 4.1, de The Inter Project Authors, sob a [SIL Open Font License 1.1](linuxtosh/data/fontes/OFL.txt).
 
 Projeto independente, sem vínculo com a Apple. macOS é marca da Apple Inc.
 

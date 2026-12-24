@@ -1,9 +1,10 @@
 import argparse
 import sys
 
-from linuxtosh.core.engine import Engine
+from linuxtosh.core.engine import ApplyError, Engine, State
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import Target
+from linuxtosh.core.targets import File, Target, TargetError
+from linuxtosh.modules import MODULES, NOTICES
 
 
 def ask(target: Target) -> bool:
@@ -25,6 +26,40 @@ def show_status(engine: Engine) -> int:
     return 0
 
 
+def describe(target: Target, state: State) -> str:
+    if state is None:
+        return "(não existe)" if isinstance(target, File) else "(padrão)"
+    if isinstance(state, dict):
+        return f"(link para {state['link']})" if "link" in state else "(arquivo)"
+    return state
+
+
+def preview(engine: Engine, modules: list[str]) -> int:
+    for module in modules:
+        steps = engine.preview(module, MODULES[module]())
+        if not steps:
+            print(f"{module}: nada a mudar")
+        for step in steps:
+            note = "  [mudado por você]" if step.changed_by_user else ""
+            print(f"{module}: {step.target}: {describe(step.target, step.current)} → {describe(step.target, step.desired)}{note}")
+    return 0
+
+
+def apply(engine: Engine, modules: list[str]) -> int:
+    result = 0
+    for module in modules:
+        try:
+            steps = engine.apply(module, MODULES[module]())
+        except (ApplyError, TargetError) as error:
+            print(f"{module}: não aplicado. {error}", file=sys.stderr)
+            result = 1
+        else:
+            print(f"{module}: itens alterados: {len(steps)}")
+            if steps and module in NOTICES:
+                print(NOTICES[module])
+    return result
+
+
 def restore(engine: Engine, module: str | None, force: bool) -> int:
     report = engine.restore(module, (lambda target: True) if force else ask)
     for target in report.restored:
@@ -44,6 +79,9 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="linuxtosh")
     commands = parser.add_subparsers(dest="command", required=True, metavar="comando")
     commands.add_parser("estado", help="lista o que o Linuxtosh alterou")
+    for name, text in (("previa", "mostra o que seria alterado"), ("aplicar", "aplica os módulos")):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("modules", nargs="+", choices=MODULES, metavar="módulo", help=", ".join(MODULES))
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
@@ -53,7 +91,11 @@ def main(argv: list[str]) -> int:
     try:
         if options.command == "estado":
             return show_status(engine)
+        if options.command == "previa":
+            return preview(engine, options.modules)
+        if options.command == "aplicar":
+            return apply(engine, options.modules)
         return restore(engine, options.modulo, options.forcar)
-    except RegistryError as error:
+    except (RegistryError, ApplyError, TargetError) as error:
         print(error, file=sys.stderr)
         return 1
