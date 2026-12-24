@@ -31,11 +31,12 @@ THEME_IMPORT = b'@import url("linuxtosh.css");\n'
 FIREFOX_CSS = "toolkit.legacyUserProfileCustomizations.stylesheets"
 FIREFOX_CHOICE = re.compile(rb"^\s*user_pref\(\s*[\"']%b[\"']\s*,\s*(true|false)\s*\)"
                             % re.escape(FIREFOX_CSS.encode()), re.MULTILINE)
-FLATPAK_THEME = "xdg-config/gtk-4.0"
+FLATPAK_THEMES = ("xdg-config/gtk-4.0", "xdg-config/gtk-3.0")
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
 RADII = (16, 26, 10)
-RADIUS = re.compile(rb"(--window-radius: )(\d+)(px)")
+# O GTK 3 não tem variáveis CSS: o arquivo dele marca o lugar do raio.
+RADIUS = re.compile(rb"(?<=--window-radius: )\d+(?=px)|@RAIO@")
 
 # As cores de destaque do macOS, com o nome no GNOME e no tema Yaru.
 ACCENTS = {
@@ -140,7 +141,7 @@ def window_radius() -> int:
     """O canto do tema aplicado ou, sem ele, o padrão."""
     state = _theme_file().read() or {}
     found = RADIUS.search(base64.b64decode(state.get("conteudo", "")))
-    radius = int(found[2]) if found else 0
+    radius = int(found[0]) if found else 0
     return radius if radius in RADII else RADII[0]
 
 
@@ -155,7 +156,7 @@ def _themed(folder: str, name: str, source: str, radius: int | None) -> Changes:
         # O CSS só aceita @import antes de qualquer regra.
         css = THEME_IMPORT + css
     with open(os.path.join(DATA, source), "rb") as file:
-        rules = RADIUS.sub(rb"\g<1>%d\g<3>" % (radius or window_radius()), file.read())
+        rules = RADIUS.sub(b"%d" % (radius or window_radius()), file.read())
     return {File(os.path.join(folder, "linuxtosh.css")): File.content(rules), entry: File.content(css, current["modo"])}
 
 
@@ -176,15 +177,19 @@ def _flatpak_theme() -> Changes:
         folders = list(rules.get_string_list("Context", "filesystems"))
     except GLib.Error:
         folders = []
-    if any(folder.removeprefix("!").split(":")[0] == FLATPAK_THEME for folder in folders):
+    listed = {folder.removeprefix("!").split(":")[0] for folder in folders}
+    missing = [f"{theme}:ro" for theme in FLATPAK_THEMES if theme not in listed]
+    if not missing:
         return {target: current} if current["conteudo"] else {}
-    rules.set_string_list("Context", "filesystems", [*folders, f"{FLATPAK_THEME}:ro"])
+    rules.set_string_list("Context", "filesystems", [*folders, *missing])
     return {target: File.content(rules.to_data()[0].encode(), current["modo"])}
 
 
 def windows(radius: int | None = None) -> Changes:
     folder = os.path.dirname(_theme_file().path)
-    return {**_themed(folder, "gtk.css", "janelas.css", radius), **_flatpak_theme()}
+    gtk3 = os.path.join(GLib.get_user_config_dir(), "gtk-3.0")
+    return {**_themed(folder, "gtk.css", "janelas.css", radius),
+            **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius), **_flatpak_theme()}
 
 
 def firefox_profiles() -> list[str]:
@@ -338,8 +343,8 @@ PRESET = {"destaque": "azul", "pastas": "claro", "estilo": "padrao"}
 
 NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
-    "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema. "
-               "Os flatpaks ganham permissão para ler a pasta do tema.",
+    "janelas": "Apps abertos mudam ao serem reabertos. Apps GTK 3 e GTK 4 usam este tema. "
+               "Os flatpaks ganham permissão para ler as pastas do tema.",
     "firefox": "O Firefox muda ao ser fechado e aberto de novo. Vale para todos os perfis dele.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo. Com ela na tela, o vidro muda na hora.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",

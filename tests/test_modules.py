@@ -131,6 +131,23 @@ def test_windows_keep_user_css(engine, gtk_css):
     assert os.listdir(os.path.dirname(gtk_css)) == ["gtk.css"]
 
 
+def test_windows_theme_gtk3_and_keep_its_css(engine, gtk_css):
+    folder = os.path.join(os.environ["XDG_CONFIG_HOME"], "gtk-3.0")
+    path = os.path.join(folder, "gtk.css")
+    write(path, "label { color: red; }\n")
+    write(gtk_css, "")
+    try:
+        engine.apply("janelas", windows(26))
+        assert read(path) == '@import url("linuxtosh.css");\nlabel { color: red; }\n'
+        theme = read(os.path.join(folder, "linuxtosh.css"))
+        assert "border-radius: 26px 26px 0 0;" in theme and "@RAIO@" not in theme
+        assert engine.restore().complete
+        assert read(path) == "label { color: red; }\n"
+        assert os.listdir(folder) == ["gtk.css"]
+    finally:
+        shutil.rmtree(folder)
+
+
 def test_windows_refuse_linked_css(gtk_css):
     os.symlink("/outro/tema/gtk.css", gtk_css)
     with pytest.raises(TargetError):
@@ -144,11 +161,11 @@ def test_flatpaks_read_the_theme_and_keep_other_rules(engine, monkeypatch):
     write(path, original)
     try:
         engine.apply("janelas", windows())
-        assert "filesystems=~/Fotos;xdg-config/gtk-4.0:ro;" in read(path) and "sockets=!x11;" in read(path)
+        assert "filesystems=~/Fotos;xdg-config/gtk-4.0:ro;xdg-config/gtk-3.0:ro;" in read(path) and "sockets=!x11;" in read(path)
         assert engine.apply("janelas", windows()) == []
         assert engine.restore().complete
         assert read(path) == original
-        write(path, "[Context]\nfilesystems=!xdg-config/gtk-4.0;\n")
+        write(path, "[Context]\nfilesystems=!xdg-config/gtk-4.0;xdg-config/gtk-3.0;\n")
         assert File(path).read() == windows()[File(path)]
     finally:
         shutil.rmtree(os.path.join(os.environ["XDG_DATA_HOME"], "flatpak"))
