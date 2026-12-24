@@ -1,0 +1,76 @@
+/* O Firefox só deixa este arquivo vencer o tema dele com !important. */
+:root {
+  --window-radius: 20px;
+}
+
+/* Com um tema instalado no Firefox, as cores continuam sendo as dele. */
+:root:not([lwtheme]) {
+  --toolbox-background-color: light-dark(#ececf0, #1c1c1e) !important;
+  --toolbox-background-color-inactive: light-dark(#f1f1f4, #202022) !important;
+  --toolbox-text-color: light-dark(#1d1d1f, #f5f5f7) !important;
+  --toolbox-text-color-inactive: light-dark(#1d1d1f, #f5f5f7) !important;
+  --toolbar-background-color: light-dark(#ffffff, #2f2f32) !important;
+  --toolbar-text-color: light-dark(#1d1d1f, #f5f5f7) !important;
+  --toolbar-field-background-color: light-dark(#ececf0, #1c1c1e) !important;
+  --toolbar-field-text-color: light-dark(#1d1d1f, #f5f5f7) !important;
+  --toolbar-field-border-color: transparent !important;
+  --toolbar-field-background-color-focus: light-dark(#ffffff, #1c1c1e) !important;
+  --toolbar-field-text-color-focus: light-dark(#1d1d1f, #f5f5f7) !important;
+  --chrome-content-separator-color: light-dark(rgb(0 0 0 / 10%), rgb(255 255 255 / 10%)) !important;
+}
+
+@media (-moz-gtk-csd-transparency-available) {
+  :root[customtitlebar][sizemode="normal"]:not([tiled]) {
+    &,
+    & body,
+    & dialog::backdrop {
+      border-radius: var(--window-radius) !important;
+    }
+  }
+}
+
+.titlebar-buttonbox {
+  --titlebar-button-size: 12px !important;
+  --titlebar-button-spacing: 4px !important;
+  --titlebar-button-end-spacing: 4px !important;
+}
+
+@media (-moz-gtk-csd-reversed-placement) {
+  .titlebar-buttonbox-container {
+    margin-inline: 8px 4px !important;
+  }
+
+  .titlebar-spacer[type="pre-tabs"] {
+    width: 4px !important;
+  }
+}
+
+.titlebar-button > .toolbarbutton-icon {
+  background-size: 8px !important;
+  color: transparent !important;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%) !important;
+}
+
+.titlebar-close > .toolbarbutton-icon { background-color: #ff5f57 !important; }
+.titlebar-min > .toolbarbutton-icon { background-color: #febc2e !important; }
+.titlebar-max > .toolbarbutton-icon,
+.titlebar-restore > .toolbarbutton-icon { background-color: #28c840 !important; }
+
+.titlebar-buttonbox:not(:hover) > .titlebar-button:-moz-window-inactive > .toolbarbutton-icon {
+  background-color: rgb(128 128 128 / 40%) !important;
+}
+
+.titlebar-buttonbox:hover > .titlebar-button > .toolbarbutton-icon,
+.titlebar-button:focus-visible > .toolbarbutton-icon {
+  color: rgb(0 0 0 / 65%) !important;
+}
+
+.titlebar-button:hover:active > .toolbarbutton-icon {
+  filter: brightness(0.8) !important;
+}
+
+@media (prefers-contrast: more) {
+  .titlebar-button > .toolbarbutton-icon {
+    color: rgb(0 0 0 / 80%) !important;
+  }
+}

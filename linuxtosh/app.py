@@ -14,14 +14,16 @@ from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprin
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import CursorTheme, File, IconTheme, ShellExtension, Target, TargetError
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, PRESET,
-                               PRESETS, RADII, SPEEDS, accent, accent_choice, dock, dock_size, folder_choice, icons,
-                               magnify_choice, speed_choice, style_choice, window_radius, windows)
+                               PRESETS, RADII, SPEEDS, accent, accent_choice, available, dock, dock_size, firefox,
+                               folder_choice, icons, magnify_choice, speed_choice, style_choice, window_radius,
+                               windows)
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
 
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK 4"),
+    "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
@@ -162,12 +164,15 @@ class Window(Adw.ApplicationWindow):
             self._alert("Não foi possível ler o estado", str(error))
         for module, row in self.switches.items():
             row.set_active(module in self.applied)
+            row.set_visible(module in self.applied or available(module))
         self.loading = False
         self._on_changed()
 
     def _source(self, module: str):
         if module == "janelas":
             return partial(windows, RADII[self.radius.get_selected()])
+        if module == "firefox":
+            return partial(firefox, RADII[self.radius.get_selected()])
         if module == "cor":
             return partial(accent, list(ACCENTS)[self.accent.get_selected()])
         if module == "icones":
@@ -202,7 +207,7 @@ class Window(Adw.ApplicationWindow):
                 list(FOLDERS)[self.folders.get_selected()], ICON_STYLES[self.style.get_selected()])
 
     def _show_preset(self) -> None:
-        complete = all(row.get_active() for row in self.switches.values())
+        complete = all(row.get_active() for row in self.switches.values() if row.get_visible())
         looks = [(radius, *PRESET.values()) for radius in PRESETS.values()]
         self.loading = True
         self.preset.set_selected(looks.index(self._look()) + 1 if complete and self._look() in looks else 0)
@@ -215,7 +220,7 @@ class Window(Adw.ApplicationWindow):
         if self.preset.get_selected():
             self.loading = True
             for row in self.switches.values():
-                row.set_active(True)
+                row.set_active(row.get_visible())
             self.radius.set_selected(RADII.index(PRESETS[self.preset.get_selected_item().get_string()]))
             self.accent.set_selected(list(ACCENTS).index(PRESET["destaque"]))
             self.folders.set_selected(list(FOLDERS).index(PRESET["pastas"]))

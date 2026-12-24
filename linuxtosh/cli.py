@@ -7,7 +7,7 @@ from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, RADII,
-                               SPEEDS, Changes, accent, accent_choice, dock, dock_size, icons, windows)
+                               SPEEDS, Changes, accent, accent_choice, dock, dock_size, firefox, icons, windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -105,6 +105,8 @@ def main(argv: list[str]) -> int:
     modules = {name: MODULES[name] for name in getattr(options, "modules", ())}
     if "janelas" in modules:
         modules["janelas"] = partial(windows, options.canto)
+    if "firefox" in modules:
+        modules["firefox"] = partial(firefox, options.canto)
     if "icones" in modules:
         modules["icones"] = partial(icons, options.pastas, options.estilo)
     try:

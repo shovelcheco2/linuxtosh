@@ -1,4 +1,5 @@
 import base64
+import configparser
 import json
 import os
 import re
@@ -27,6 +28,10 @@ FONT_SOURCE = os.path.join(DATA, "fontes")
 
 EXTENSION = "linuxtosh@shovelcheco2.github.io"
 THEME_IMPORT = b'@import url("linuxtosh.css");\n'
+FIREFOX_CSS = "toolkit.legacyUserProfileCustomizations.stylesheets"
+FIREFOX_CHOICE = re.compile(rb"^\s*user_pref\(\s*[\"']%b[\"']\s*,\s*(true|false)\s*\)"
+                            % re.escape(FIREFOX_CSS.encode()), re.MULTILINE)
+FLATPAK_THEME = "xdg-config/gtk-4.0"
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
 RADII = (20, 26, 10)
@@ -131,19 +136,108 @@ def window_radius() -> int:
     return radius if radius in RADII else RADII[0]
 
 
-def windows(radius: int | None = None) -> Changes:
-    theme = _theme_file()
-    entry = File(os.path.join(os.path.dirname(theme.path), "gtk.css"))
+def _themed(folder: str, name: str, source: str, radius: int | None) -> Changes:
+    """O tema num arquivo só nosso e, no do usuário, apenas a linha que o importa."""
+    entry = File(os.path.join(folder, name))
     current = entry.read() or File.content(b"")
     if "link" in current:
-        raise TargetError(f"{entry}: é um link, provavelmente de outro tema. Remova-o antes de aplicar as janelas")
+        raise TargetError(f"{entry}: é um link, provavelmente de outro tema. Remova-o antes de aplicar")
     css = base64.b64decode(current["conteudo"])
     if not css.startswith(THEME_IMPORT):
         # O CSS só aceita @import antes de qualquer regra.
         css = THEME_IMPORT + css
-    with open(os.path.join(DATA, "janelas.css"), "rb") as file:
+    with open(os.path.join(DATA, source), "rb") as file:
         rules = RADIUS.sub(rb"\g<1>%d\g<3>" % (radius or window_radius()), file.read())
-    return {theme: File.content(rules), entry: File.content(css, current["modo"])}
+    return {File(os.path.join(folder, "linuxtosh.css")): File.content(rules), entry: File.content(css, current["modo"])}
+
+
+def _flatpak_theme() -> Changes:
+    """Cada flatpak tem a própria pasta de configuração e só enxerga o tema com esta permissão de leitura."""
+    if not GLib.find_program_in_path("flatpak"):
+        return {}
+    target = File(os.path.join(GLib.get_user_data_dir(), "flatpak", "overrides", "global"))
+    current = target.read() or File.content(b"")
+    if "link" in current:
+        return {}
+    rules = GLib.KeyFile()
+    try:
+        rules.load_from_bytes(GLib.Bytes.new(base64.b64decode(current["conteudo"])), GLib.KeyFileFlags.KEEP_COMMENTS)
+    except GLib.Error as error:
+        raise TargetError(f"{target}: não foi possível ler as permissões dos flatpaks") from error
+    try:
+        folders = list(rules.get_string_list("Context", "filesystems"))
+    except GLib.Error:
+        folders = []
+    if any(folder.removeprefix("!").split(":")[0] == FLATPAK_THEME for folder in folders):
+        return {target: current} if current["conteudo"] else {}
+    rules.set_string_list("Context", "filesystems", [*folders, f"{FLATPAK_THEME}:ro"])
+    return {target: File.content(rules.to_data()[0].encode(), current["modo"])}
+
+
+def windows(radius: int | None = None) -> Changes:
+    folder = os.path.dirname(_theme_file().path)
+    return {**_themed(folder, "gtk.css", "janelas.css", radius), **_flatpak_theme()}
+
+
+def firefox_profiles() -> list[str]:
+    home = GLib.get_home_dir()
+    sandbox = os.path.join(home, ".var", "app", "org.mozilla.firefox")
+    profiles = []
+    for root in (os.path.join(home, "snap", "firefox", "common", ".mozilla"), os.path.join(home, ".mozilla"),
+                 os.path.join(GLib.get_user_config_dir(), "mozilla"), os.path.join(sandbox, ".mozilla"),
+                 os.path.join(sandbox, "config", "mozilla")):
+        folder = os.path.join(root, "firefox")
+        index = configparser.ConfigParser(interpolation=None, strict=False)
+        try:
+            index.read(os.path.join(folder, "profiles.ini"), encoding="utf-8")
+        except (configparser.Error, OSError, UnicodeDecodeError):
+            continue
+        for name in index.sections():
+            path = index[name].get("Path") if name.startswith("Profile") else None
+            # O join mantém o caminho dos perfis fora da pasta padrão, que já vem completo.
+            if path and os.path.isdir(path := os.path.normpath(os.path.join(folder, path))) and path not in profiles:
+                profiles.append(path)
+    return profiles
+
+
+def available(module: str) -> bool:
+    return module != "firefox" or bool(firefox_profiles())
+
+
+def _firefox_profile(profile: str, radius: int | None) -> Changes:
+    changes = _themed(os.path.join(profile, "chrome"), "userChrome.css", "firefox.css", radius)
+    choices = File(os.path.join(profile, "user.js"))
+    current = choices.read() or File.content(b"")
+    saved = File(os.path.join(profile, "prefs.js")).read() or File.content(b"")
+    if "link" in current or "link" in saved:
+        raise TargetError(f"{choices.path if 'link' in current else profile}: as preferências são um link. "
+                          "Remova-o antes de aplicar o Firefox")
+    script = base64.b64decode(current["conteudo"])
+    chosen = FIREFOX_CHOICE.findall(script)
+    enabled = (chosen or FIREFOX_CHOICE.findall(base64.b64decode(saved["conteudo"])) or [b"false"])[-1] == b"true"
+    entry = os.path.join(profile, "chrome", "userChrome.css")
+    own = base64.b64decode(changes[File(entry)]["conteudo"]).removeprefix(THEME_IMPORT).strip()
+    # O Firefox copia o user.js para o prefs.js, e a preferência continua ligada depois de restaurar.
+    # Sem um userChrome.css do usuário isso não muda nada; com um desligado, passaria a valer para sempre.
+    if own and not enabled:
+        raise TargetError(f"{entry}: já existe, mas está desligado no Firefox. "
+                          f"Apague-o ou ligue {FIREFOX_CSS} no about:config antes de aplicar")
+    if chosen[-1:] != [b"true"]:
+        if script and not script.endswith(b"\n"):
+            script += b"\n"
+        script += f'user_pref("{FIREFOX_CSS}", true);\n'.encode()
+    changes[choices] = File.content(script, current["modo"])
+    return changes
+
+
+def firefox(radius: int | None = None) -> Changes:
+    profiles = firefox_profiles()
+    if not profiles:
+        raise TargetError("Nenhum perfil do Firefox foi encontrado. Abra o Firefox uma vez e tente de novo")
+    changes: Changes = {}
+    for profile in profiles:
+        changes |= _firefox_profile(profile, radius)
+    return changes
 
 
 def bar() -> Changes:
@@ -219,7 +313,7 @@ def pointer() -> Changes:
 
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
-    "cor": accent, "icones": icons, "seta": pointer,
+    "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox,
 }
 
 # Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
@@ -228,7 +322,9 @@ PRESET = {"destaque": "azul", "pastas": "claro", "estilo": "padrao"}
 
 NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
-    "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
+    "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema. "
+               "Os flatpaks ganham permissão para ler a pasta do tema.",
+    "firefox": "O Firefox muda ao ser fechado e aberto de novo. Vale para todos os perfis dele.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "O estilo tingido só funciona com a barra superior ligada. "

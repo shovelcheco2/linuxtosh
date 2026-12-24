@@ -1,20 +1,23 @@
 import ast
 import os
 import re
+import shutil
 from xml.etree import ElementTree
 import subprocess
 import tempfile
 from contextlib import contextmanager
 
 import pytest
+from gi.repository import GLib
 
 from linuxtosh.cli import main
 from linuxtosh.core.cursors import NAME as CURSORS
 from linuxtosh.core.engine import describe
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
-from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, dock, dock_size, folder_choice, font,
-                               icons, magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
+from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, dock,
+                               dock_size, firefox, firefox_profiles, folder_choice, font, icons,
+                               magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
 
 
 @pytest.fixture(autouse=True)
@@ -56,8 +59,31 @@ def gtk_css():
     os.rmdir(os.path.dirname(path))
 
 
+@pytest.fixture
+def firefox_profile():
+    root = os.path.join(os.environ["HOME"], "snap", "firefox", "common", ".mozilla", "firefox")
+    profile = os.path.join(root, "teste.default")
+    os.makedirs(profile)
+    with open(os.path.join(root, "profiles.ini"), "w") as file:
+        file.write("[Profile1]\nName=apagado\nIsRelative=1\nPath=apagado\n\n"
+                   "[Profile0]\nName=100%\nIsRelative=1\nPath=teste.default\n")
+    yield profile
+    shutil.rmtree(os.path.join(os.environ["HOME"], "snap"))
+
+
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as file:
+        file.write(text)
+
+
+def read(path):
+    with open(path) as file:
+        return file.read()
+
+
 @pytest.mark.parametrize("module", MODULES)
-def test_apply_twice_and_restore(engine, module):
+def test_apply_twice_and_restore(engine, module, firefox_profile):
     if module == "dock" and DOCK not in subprocess.check_output(["gsettings", "list-schemas"], text=True):
         pytest.skip("sem o dock do Ubuntu")
     before = subprocess.check_output(["dconf", "dump", "/"])
@@ -108,6 +134,71 @@ def test_windows_refuse_linked_css(gtk_css):
     os.symlink("/outro/tema/gtk.css", gtk_css)
     with pytest.raises(TargetError):
         windows()
+
+
+def test_flatpaks_read_the_theme_and_keep_other_rules(engine, monkeypatch):
+    monkeypatch.setattr(GLib, "find_program_in_path", lambda _name: "/usr/bin/flatpak")
+    path = os.path.join(os.environ["XDG_DATA_HOME"], "flatpak", "overrides", "global")
+    original = "[Context]\nfilesystems=~/Fotos;\nsockets=!x11;\n"
+    write(path, original)
+    try:
+        engine.apply("janelas", windows())
+        assert "filesystems=~/Fotos;xdg-config/gtk-4.0:ro;" in read(path) and "sockets=!x11;" in read(path)
+        assert engine.apply("janelas", windows()) == []
+        assert engine.restore().complete
+        assert read(path) == original
+        write(path, "[Context]\nfilesystems=!xdg-config/gtk-4.0;\n")
+        assert File(path).read() == windows()[File(path)]
+    finally:
+        shutil.rmtree(os.path.join(os.environ["XDG_DATA_HOME"], "flatpak"))
+
+
+def test_firefox_without_profile_changes_nothing(engine, capsys):
+    assert not available("firefox") and available("janelas")
+    assert main(["linuxtosh", "aplicar", "firefox"]) == 1
+    assert "perfil do Firefox" in capsys.readouterr().err
+    assert engine.registry.load() == {}
+    assert not os.path.exists(os.path.join(os.environ["HOME"], "snap"))
+
+
+def test_firefox_leaves_clean_profile_clean(engine, firefox_profile):
+    assert firefox_profiles() == [firefox_profile] and available("firefox")
+    engine.apply("firefox", firefox(10))
+    assert sorted(os.listdir(os.path.join(firefox_profile, "chrome"))) == ["linuxtosh.css", "userChrome.css"]
+    assert "--window-radius: 10px" in read(os.path.join(firefox_profile, "chrome", "linuxtosh.css"))
+    assert read(os.path.join(firefox_profile, "user.js")) == f'user_pref("{FIREFOX_CSS}", true);\n'
+    assert engine.restore().complete
+    assert os.listdir(firefox_profile) == []
+
+
+def test_firefox_keeps_user_files(engine, firefox_profile):
+    chrome, choices = (os.path.join(firefox_profile, name) for name in ("chrome/userChrome.css", "user.js"))
+    write(chrome, "#nav-bar { color: red; }")
+    write(choices, 'user_pref("a.b", 1);')
+    write(os.path.join(firefox_profile, "prefs.js"), f'user_pref("{FIREFOX_CSS}", true);\n')
+    engine.apply("firefox", firefox())
+    assert read(chrome) == '@import url("linuxtosh.css");\n#nav-bar { color: red; }'
+    assert read(choices) == f'user_pref("a.b", 1);\nuser_pref("{FIREFOX_CSS}", true);\n'
+    assert engine.apply("firefox", firefox()) == []
+    assert engine.restore().complete
+    assert read(chrome) == "#nav-bar { color: red; }" and read(choices) == 'user_pref("a.b", 1);'
+
+
+@pytest.mark.parametrize("choice", ["",
+                                    f'// user_pref("{FIREFOX_CSS}", true);\n',
+                                    f'user_pref("{FIREFOX_CSS}", false);\n'])
+def test_firefox_does_not_wake_disabled_css(firefox_profile, choice):
+    write(os.path.join(firefox_profile, "chrome", "userChrome.css"), "#nav-bar { color: red; }")
+    write(os.path.join(firefox_profile, "user.js"), choice)
+    with pytest.raises(TargetError, match="desligado"):
+        firefox()
+
+
+def test_firefox_refuses_linked_css(firefox_profile):
+    os.mkdir(os.path.join(firefox_profile, "chrome"))
+    os.symlink("/outro/tema.css", os.path.join(firefox_profile, "chrome", "userChrome.css"))
+    with pytest.raises(TargetError):
+        firefox()
 
 
 def test_windows_remember_radius(engine, gtk_css):
