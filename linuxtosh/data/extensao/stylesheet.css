@@ -49,6 +49,30 @@
   padding: 4px 10px;
 }
 
+.linuxtosh-menu .popup-submenu-menu-item:checked {
+  border-radius: 7px;
+}
+
+.linuxtosh-menu .popup-sub-menu {
+  margin: 0;
+  padding-left: 14px;
+  border: none;
+  background-color: transparent;
+}
+
+.linuxtosh-menu .popup-sub-menu .popup-menu-item,
+.linuxtosh-menu .popup-sub-menu .popup-menu-item:last-child {
+  border-radius: 7px;
+}
+
+.linuxtosh-menu .popup-sub-menu .popup-menu-item:insensitive {
+  background-color: transparent;
+}
+
+.linuxtosh-menu .popup-sub-menu .popup-separator-menu-item:ltr {
+  margin-right: 0;
+}
+
 .linuxtosh-atalho {
   font-size: 0.9em;
   color: rgba(160, 160, 168, 1);
