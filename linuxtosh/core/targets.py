@@ -1,14 +1,15 @@
 import base64
+import glob
 import json
 import os
 import re
-import socket
 import stat
 import tempfile
 from dataclasses import dataclass
 
 from gi.repository import Gio, GLib
 
+from linuxtosh.core.browsers import program_name
 from linuxtosh.core.errors import TargetError
 from linuxtosh.core.cursors import CursorTheme
 from linuxtosh.core.icons import IconTheme
@@ -136,6 +137,11 @@ class File:
         return {"tipo": "arquivo", "caminho": self.path}
 
 
+def close_first(programs: list[str]) -> str:
+    return (f"Feche antes e tente de novo: {', '.join(programs)}. "
+            "Se um deles continuar em segundo plano, abra-o e use Sair no menu")
+
+
 @dataclass(frozen=True)
 class JsonKey:
     """Uma chave de um JSON que o próprio programa regrava, por isso o resto do arquivo não entra no registro."""
@@ -179,15 +185,25 @@ class JsonKey:
     def in_use(self) -> bool:
         if self.profile is None:
             return False
-        try:
-            host, _, pid = os.readlink(os.path.join(self.profile, "SingletonLock")).rpartition("-")
-        except OSError:
+        if not os.path.lexists(os.path.join(self.profile, "SingletonLock")):
             return False
-        return host != socket.gethostname() or not pid.isdigit() or os.path.exists(f"/proc/{pid}")
+        # O número de processo da trava não serve: num flatpak ele só vale lá dentro, e depois de uma queda a trava fica.
+        folder = os.path.realpath(self.profile) + os.sep
+        for link in glob.iglob("/proc/[0-9]*/fd/*"):
+            try:
+                if os.readlink(link).startswith(folder):
+                    return True
+            except OSError:
+                continue
+        return False
+
+    @property
+    def program(self) -> str:
+        return program_name(self.profile or os.path.dirname(self.path))
 
     def write(self, state: str | None) -> None:
         if self.in_use():
-            raise TargetError(f"{self}: o programa está aberto. Feche-o e tente de novo")
+            raise TargetError(close_first([self.program]))
         if state is None and not os.path.exists(self.path):
             return
         data = parent = self._load()
@@ -203,7 +219,7 @@ class JsonKey:
             parent[self.keys[-1]] = json.loads(state)
         file = File(os.path.realpath(self.path))
         mode = file.read()["modo"]
-        file.write(File.content(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(), mode))
+        file.write(File.content(json.dumps(data, separators=(",", ":")).encode(), mode))
 
     def missing_parents(self) -> list[str]:
         return []
@@ -213,46 +229,34 @@ class JsonKey:
 
 
 @dataclass(frozen=True)
-class JsonListItem:
+class JsonListItem(JsonKey):
     """Um item de uma lista do JSON: os outros podem mudar à vontade entre aplicar e restaurar."""
-    path: str
-    key: str
-    item: str
-    profile: str
+    item: str = ""
 
-    def __str__(self) -> str:
-        return f"{self.path} {self.key}: {self.item}"
-
-    def _load(self) -> tuple[dict, list]:
-        data = JsonKey(self.path, (self.key,), self.profile)._load() if os.path.exists(self.path) else {}
-        items = data.get(self.key) or []
+    def _items(self) -> tuple[dict, list]:
+        data = self._load() if os.path.exists(self.path) else {}
+        items = data.get(self.keys[0]) or []
         if not isinstance(items, list):
             raise TargetError(f"{self}: o arquivo não tem o formato esperado")
         return data, items
 
     def read(self) -> str | None:
-        return "ligado" if self.item in self._load()[1] else None
-
-    def normalize(self, state: str | None) -> str | None:
-        return state
+        return self._dump(self.item) if self.item in self._items()[1] else None
 
     def write(self, state: str | None) -> None:
-        if JsonKey(self.path, (self.key,), self.profile).in_use():
-            raise TargetError(f"{self}: o programa está aberto. Feche-o e tente de novo")
-        data, items = self._load()
+        if self.in_use():
+            raise TargetError(close_first([self.program]))
+        data, items = self._items()
         items = [item for item in items if item != self.item] + ([self.item] if state else [])
-        data[self.key] = items
+        data[self.keys[0]] = items
         if not items:
-            del data[self.key]
+            del data[self.keys[0]]
         file = File(os.path.realpath(self.path))
         mode = (file.read() or {}).get("modo", 0o644)
         file.write(File.content(json.dumps(data, ensure_ascii=False, indent=2).encode(), mode))
 
-    def missing_parents(self) -> list[str]:
-        return []
-
     def to_dict(self) -> dict:
-        return {"tipo": "item-json", "caminho": self.path, "chave": self.key, "item": self.item, "perfil": self.profile}
+        return {**super().to_dict(), "tipo": "item-json", "item": self.item}
 
 
 JSON_TOKEN = re.compile(r'(?P<ignored>[\s\ufeff]+|//[^\r\n]*|/\*.*?\*/)|"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"/]+',
@@ -395,7 +399,7 @@ def from_dict(data: dict) -> Target:
     if data["tipo"] == "json":
         return JsonKey(data["caminho"], tuple(data["chaves"]), data["perfil"])
     if data["tipo"] == "item-json":
-        return JsonListItem(data["caminho"], data["chave"], data["item"], data["perfil"])
+        return JsonListItem(data["caminho"], tuple(data["chaves"]), data["perfil"], data["item"])
     if data["tipo"] == "json-comentado":
         return CommentedJsonKey(data["caminho"], data["chave"])
     if data["tipo"] == "extensao":

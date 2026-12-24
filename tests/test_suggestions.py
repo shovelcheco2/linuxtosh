@@ -39,6 +39,7 @@ def test_each_limit_changes_only_what_it_explains(machine, glass, magnify, size)
 
 def test_missing_firefox_is_explained():
     assert suggest(Machine(memory=32, firefox=False)).reasons[-1][0] == "Firefox de fora"
+    assert suggest(Machine(memory=32, browsers=False)).reasons[-1][0] == "Navegadores de fora"
 
 
 def test_suggestions_are_valid_choices():

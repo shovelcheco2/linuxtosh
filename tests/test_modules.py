@@ -15,8 +15,8 @@ from linuxtosh.cli import main
 from linuxtosh.core.cursors import NAME as CURSORS
 from linuxtosh.core.engine import describe
 from linuxtosh.core.folders import icon_name
-from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
-from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, dock,
+from linuxtosh.core.targets import File, IconTheme, JsonKey, Setting, ShellExtension, TargetError
+from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, browsers, dock,
                                dock_size, firefox, firefox_profiles, folder_choice, font, glass_choice, icons,
                                magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
 
@@ -80,6 +80,23 @@ def firefox_profile():
     shutil.rmtree(os.path.join(os.environ["HOME"], "snap"))
 
 
+def make_browser(folder, *profiles, preferences="{}"):
+    write(os.path.join(folder, "Local State"), "{}")
+    for profile in profiles or ["Default"]:
+        write(os.path.join(folder, profile, "Preferences"), preferences)
+    return folder
+
+
+def theme_key(folder, profile="Default"):
+    return JsonKey(os.path.join(folder, profile, "Preferences"), ("extensions", "theme", "system_theme"), folder)
+
+
+@pytest.fixture
+def browser():
+    yield make_browser(os.path.join(os.environ["XDG_CONFIG_HOME"], "BraveSoftware", "Brave-Browser"))
+    shutil.rmtree(os.path.join(os.environ["XDG_CONFIG_HOME"], "BraveSoftware"))
+
+
 def write(path, text):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as file:
@@ -92,7 +109,7 @@ def read(path):
 
 
 @pytest.mark.parametrize("module", MODULES)
-def test_apply_twice_and_restore(engine, module, firefox_profile, vscode_folder):
+def test_apply_twice_and_restore(engine, module, firefox_profile, browser, vscode_folder):
     if module == "dock" and DOCK not in subprocess.check_output(["gsettings", "list-schemas"], text=True):
         pytest.skip("sem o dock do Ubuntu")
     before = subprocess.check_output(["dconf", "dump", "/"])
@@ -379,3 +396,51 @@ def test_pointer_comes_from_the_origin_and_leaves_no_trace(engine):
     assert engine.restore().complete
     assert not os.path.exists(folder)
     assert Setting(INTERFACE, "cursor-theme").read() == before
+
+
+def test_browsers_are_found_in_every_package(browser, tmp_path):
+    home, data = os.environ["HOME"], os.environ["XDG_DATA_HOME"]
+    flatpak = make_browser(os.path.join(home, ".var/app/com.google.Chrome/config/google-chrome"),
+                           "Default", "Profile 1", "System Profile", "Guest Profile")
+    snap = make_browser(os.path.join(home, "snap/chromium/common/chromium"))
+    launcher = make_browser(str(tmp_path / "app web"))
+    loose = make_browser(os.path.join(data, "apps", "mensagens"))
+    make_browser(os.path.join(os.environ["XDG_CONFIG_HOME"], "vivaldi"))
+    write(os.path.join(data, "applications", "app.desktop"), f'[Desktop Entry]\nExec=chrome "--user-data-dir={launcher}/"\n')
+    write(os.path.join(data, "applications", "ruim.desktop"), '[Desktop Entry]\nExec=chrome "\n')
+    try:
+        changes = browsers()
+        assert {target for target in changes if isinstance(target, JsonKey)} == {
+            theme_key(browser), theme_key(flatpak), theme_key(flatpak, "Profile 1"), theme_key(snap),
+            theme_key(launcher), theme_key(loose)}
+        assert [target.path for target in changes if isinstance(target, File)] == [
+            os.path.join(home, "snap/chromium/current/.config", folder, name)
+            for folder in ("gtk-4.0", "gtk-3.0") for name in ("linuxtosh.css", "gtk.css")]
+    finally:
+        for folder in (os.path.join(home, ".var"), os.path.join(home, "snap"), os.path.join(data, "apps"),
+                       os.path.join(data, "applications"), os.path.join(os.environ["XDG_CONFIG_HOME"], "vivaldi")):
+            shutil.rmtree(folder)
+
+
+def test_browsers_with_own_theme_are_left_alone(browser):
+    make_browser(browser, "Profile 1", preferences='{"extensions": {"theme": {"id": "abc"}}}')
+    assert list(browsers()) == [theme_key(browser)]
+    make_browser(browser, preferences='{"extensions": {"theme": {"id": "user_color_theme_id"}}}')
+    with pytest.raises(TargetError, match="tema próprio"):
+        browsers()
+
+
+def test_browser_removed_after_apply_leaves_the_registry(engine, browser):
+    make_browser(browser, "Default", "Profile 1")
+    engine.apply("navegadores", browsers())
+    shutil.rmtree(os.path.join(browser, "Profile 1"))
+    assert engine.apply("navegadores", browsers()) == []
+    assert list(engine.registry.load()) == [theme_key(browser)]
+    assert engine.restore().complete
+
+
+def test_open_browsers_are_named(engine, browser, capsys):
+    os.symlink("computador-2", os.path.join(browser, "SingletonLock"))
+    with open(os.path.join(browser, "aberto"), "w"):
+        assert main(["linuxtosh", "aplicar", "navegadores"]) == 1
+    assert "Feche antes e tente de novo: Brave." in capsys.readouterr().err

@@ -121,7 +121,7 @@ def test_open_obsidian_leaves_everything_as_it_was(engine, config, vault):
     settings = os.path.join(config, "Code", "User", "settings.json")
     write(settings, '{"window.menuBarVisibility": "toggle"}')
     os.symlink(f"{os.uname().nodename}-{os.getpid()}", os.path.join(config, "obsidian", "SingletonLock"))
-    with pytest.raises(ApplyError, match="aberto"):
+    with open(os.path.join(config, "obsidian", "obsidian.json")), pytest.raises(ApplyError, match="Feche antes.*Obsidian"):
         engine.apply("editores", editors())
     assert read(settings) == '{"window.menuBarVisibility": "toggle"}'
     assert os.listdir(vault) == ["workspace.json"]

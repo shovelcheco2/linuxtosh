@@ -10,12 +10,12 @@ import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 
-from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem, ShellExtension, Target,
-                                    TargetError)
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem,
+                                    ShellExtension, Target, TargetError)
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
                                firefox, folder_choice, glass_choice, icons, magnify_choice, speed_choice, style_choice,
@@ -27,18 +27,36 @@ ERRORS = (ApplyError, RegistryError, TargetError)
 
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK"),
+    "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
     "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
-    "editores": ("VS Code e Obsidian", "Barra de título do sistema, com os botões das janelas"),
+    "navegadores": ("Brave, Chrome e Edge", "Botões de janela do macOS, também nos apps web"),
+    "editores": ("VS Code e Obsidian", "Botões de janela do macOS"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
-    "barra": ("Barra superior", "Com menu do sistema e relógio à direita"),
-    "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
     "fonte": ("Fonte Inter", "Na interface, nos documentos e nos títulos"),
+    "barra": ("Barra superior", "Com menu do sistema e relógio à direita"),
     "dock": ("Dock", "Embaixo, centralizado e com a lixeira"),
 }
+# Cada grupo vai do módulo indicado até o próximo desta lista, na ordem de TITLES.
+GROUPS = {"janelas": "Janelas e apps", "cor": "Cores, ícones e fonte", "barra": "Barra e dock"}
 WITH_OPTIONS = {"janelas", "cor", "icones", "barra", "dock"}
 CUSTOM = "Personalizado"
+# Proporções dos Ajustes do Sistema do macOS.
+CSS = """
+headerbar button.text-button { min-height: 18px; padding: 5px 12px; }
+preferencesgroup > box > box.header { margin-left: 14px; margin-right: 14px; }
+row box.header { min-height: 40px; }
+row switch { padding: 2px; }
+row switch > slider { min-width: 18px; min-height: 14px; }
+row.combo image.dropdown-arrow {
+  padding: 2px;
+  border-radius: 100%;
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+}
+row.expander list.nested > row { background-color: color-mix(in srgb, currentColor 3%, transparent); }
+row.expander list.nested box.header { margin-left: 28px; }
+"""
 RADIUS_NAMES = {16: "Golden Gate (16 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
 STYLE_NAMES = {"padrao": "Padrão", "tingido": "Tingido"}
@@ -68,8 +86,6 @@ LABELS = {
 
 
 def label(target: Target) -> str:
-    if isinstance(target, (JsonKey, JsonListItem, CommentedJsonKey)):
-        return str(target).replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, File):
         return target.path.replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, ShellExtension):
@@ -78,6 +94,13 @@ def label(target: Target) -> str:
         return "Cursores MacTahoe"
     if isinstance(target, IconTheme):
         return "Ícones MacTahoe"
+    if isinstance(target, JsonListItem):
+        return f"{target.path} {target.item}".replace(GLib.get_home_dir(), "~", 1)
+    if isinstance(target, CommentedJsonKey) or isinstance(target, JsonKey) and target.keys == ("frame",):
+        return str(target).replace(GLib.get_home_dir(), "~", 1)
+    if isinstance(target, JsonKey):
+        profile = os.path.basename(os.path.dirname(target.path))
+        return f"Tema do {target.program}" + ("" if profile == "Default" else f" ({profile})")
     return LABELS.get(target.key, str(target))
 
 
@@ -86,6 +109,15 @@ class Change:
     module: str
     enable: bool
     steps: list[Step]
+
+
+def change_text(step: Step) -> str:
+    if isinstance(step.target, File) and not any(isinstance(state, dict) and "link" in state
+                                                 for state in (step.current, step.desired)):
+        if step.current is None:
+            return "Arquivo novo"
+        return "Arquivo removido" if step.desired is None else "Conteúdo atualizado"
+    return f"{describe(step.target, step.current)} → {describe(step.target, step.desired)}"
 
 
 def seen_mark() -> str:
@@ -102,6 +134,10 @@ class ModuleRow(Adw.ExpanderRow):
         switch.update_property([Gtk.AccessibleProperty.LABEL], [title])
         self.bind_property("active", switch, "active", GObject.BindingFlags.BIDIRECTIONAL)
         self.add_suffix(switch)
+        # A seta do ExpanderRow fica na ponta e tiraria o interruptor da coluna das linhas simples.
+        suffixes = switch.get_parent()
+        header = suffixes.get_parent()
+        header.reorder_child_after(suffixes, header.get_last_child())
 
     def get_active(self) -> bool:
         return self.active
@@ -127,13 +163,17 @@ class Window(Adw.ApplicationWindow):
         ideas.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         ideas.connect("activated", lambda _row: self.show_suggestions())
         ready.add(ideas)
-        looks = Adw.PreferencesGroup(title="Aparência")
+        self.page = Adw.PreferencesPage()
+        self.page.add(ready)
         for module, (title, subtitle) in TITLES.items():
+            if module in GROUPS:
+                group = Adw.PreferencesGroup(title=GROUPS[module])
+                self.page.add(group)
             kind = ModuleRow if module in WITH_OPTIONS else Adw.SwitchRow
             row = kind(title=title, subtitle=subtitle)
-            row.connect("notify::active", self._on_changed)
+            row.connect("notify::active", self._on_switch, module)
             self.switches[module] = row
-            looks.add(row)
+            group.add(row)
             if module == "janelas":
                 self.radius = self._choice(row, "Canto das janelas", [RADIUS_NAMES[radius] for radius in RADII])
             elif module == "cor":
@@ -144,7 +184,7 @@ class Window(Adw.ApplicationWindow):
                 self.style.set_subtitle("No dock e na tela de aplicativos")
             elif module == "barra":
                 self.glass = self._choice(row, "Vidro", [GLASS_NAMES[name] for name in GLASS])
-                self.glass.set_subtitle("Fundo da barra, dos menus, da Central e do dock")
+                self.glass.set_subtitle("Na barra, nos menus e no dock")
             elif module == "dock":
                 self.size = Adw.SpinRow.new_with_range(DOCK_SIZES[0], DOCK_SIZES[-1], 2)
                 self.size.set_title("Tamanho dos ícones")
@@ -152,8 +192,8 @@ class Window(Adw.ApplicationWindow):
                 self.size.connect("notify::value", self._on_changed)
                 row.bind_property("active", self.size, "sensitive", GObject.BindingFlags.SYNC_CREATE)
                 row.add_row(self.size)
-                self.magnify = self._choice(row, "Aumento ao passar o mouse", [MAGNIFY_NAMES[name] for name in MAGNIFY])
-                self.speed = self._choice(row, "Velocidade da animação", [SPEED_NAMES[name] for name in SPEEDS])
+                self.magnify = self._choice(row, "Aumento", [MAGNIFY_NAMES[name] for name in MAGNIFY])
+                self.speed = self._choice(row, "Velocidade", [SPEED_NAMES[name] for name in SPEEDS])
 
         self.undo = Adw.ButtonRow(title="Restaurar tudo ao original")
         self.undo.add_css_class("destructive-action")
@@ -161,13 +201,9 @@ class Window(Adw.ApplicationWindow):
         original = Adw.PreferencesGroup()
         original.add(self.undo)
 
-        self.page = Adw.PreferencesPage()
-        self.page.add(ready)
-        self.page.add(looks)
         self.page.add(original)
 
-        self.review = Gtk.Button(label="Revisar", tooltip_text="Ver o que vai mudar")
-        self.review.add_css_class("suggested-action")
+        self.review = Gtk.Button(label="Revisar", valign=Gtk.Align.CENTER)
         self.review.connect("clicked", self._on_review)
         header = Adw.HeaderBar()
         header.pack_end(self.review)
@@ -286,7 +322,8 @@ class Window(Adw.ApplicationWindow):
             return False
 
     def show_suggestions(self) -> None:
-        ideas = suggest(read_machine(self._screen_height(), available("firefox")))
+        ideas = suggest(read_machine(self._screen_height(), available("firefox"),
+                                     browsers=available("navegadores")))
         group = Adw.PreferencesGroup(description="Escolhidas pela tela, memória, placa de vídeo e bateria. "
                                                  "Nada muda antes de você revisar e confirmar.")
         for title, reason in ideas.reasons:
@@ -295,9 +332,9 @@ class Window(Adw.ApplicationWindow):
         page.add(group)
 
         dialog = Adw.Dialog(title="Sugestões", content_width=460)
-        skip = Gtk.Button(label="Pular")
+        skip = Gtk.Button(label="Pular", valign=Gtk.Align.CENTER)
         skip.connect("clicked", lambda _button: dialog.close())
-        use = Gtk.Button(label="Usar sugestões")
+        use = Gtk.Button(label="Usar sugestões", valign=Gtk.Align.CENTER)
         use.add_css_class("suggested-action")
         use.connect("clicked", lambda _button: self._use(ideas, dialog))
         dialog.connect("closed", lambda _dialog: self._mark_seen())
@@ -334,15 +371,32 @@ class Window(Adw.ApplicationWindow):
         else:
             self.toasts.add_toast(Adw.Toast(title="Tudo já está como sugerido"))
 
+    def _on_switch(self, row: Adw.SwitchRow | ModuleRow, _property: GObject.ParamSpec, module: str) -> None:
+        # Os botões dos navegadores são desenhados pelo tema das janelas.
+        if not self.loading and module == "navegadores" and row.get_active():
+            self.switches["janelas"].set_active(True)
+        elif not self.loading and module == "janelas" and not row.get_active():
+            self.switches["navegadores"].set_active(False)
+        self._on_changed()
+
     def _on_changed(self, *_args) -> None:
         if self.loading:
             return
         self._show_preset()
         try:
-            self.review.set_sensitive(bool(self.pending()))
+            self._allow_review(bool(self.pending()))
         except ERRORS:
             # A revisão mostra o motivo.
-            self.review.set_sensitive(True)
+            self._allow_review(True)
+
+    def _allow_review(self, allowed: bool) -> None:
+        self.review.set_sensitive(allowed)
+        self.review.set_tooltip_text("Ver o que vai mudar" if allowed else "Nenhuma mudança para revisar")
+        # Azul só quando há o que revisar: apagado, o azul fica pesado e o texto perde contraste.
+        if allowed:
+            self.review.add_css_class("suggested-action")
+        else:
+            self.review.remove_css_class("suggested-action")
 
     def _on_review(self, _button: Gtk.Button) -> None:
         try:
@@ -357,7 +411,7 @@ class Window(Adw.ApplicationWindow):
             if change.enable and change.steps and change.module in NOTICES:
                 group.set_description(NOTICES[change.module])
             for step in change.steps:
-                text = f"{describe(step.target, step.current)} → {describe(step.target, step.desired)}"
+                text = change_text(step)
                 if step.changed_by_user:
                     text += "\nMudado por você depois do Linuxtosh"
                 group.add(Adw.ActionRow(title=label(step.target), subtitle=text, use_markup=False))
@@ -366,9 +420,9 @@ class Window(Adw.ApplicationWindow):
             page.add(group)
 
         dialog = Adw.Dialog(title="Revisar mudanças", content_width=480, content_height=520)
-        cancel = Gtk.Button(label="Cancelar")
+        cancel = Gtk.Button(label="Cancelar", valign=Gtk.Align.CENTER)
         cancel.connect("clicked", lambda _button: dialog.close())
-        confirm = Gtk.Button(label="Aplicar")
+        confirm = Gtk.Button(label="Aplicar", valign=Gtk.Align.CENTER)
         confirm.add_css_class("suggested-action")
         confirm.connect("clicked", self._on_confirm, dialog, changes)
         header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
@@ -403,7 +457,7 @@ class Window(Adw.ApplicationWindow):
         toast = Adw.Toast(title=message, timeout=0)
         self.toasts.add_toast(toast)
         self.page.set_sensitive(False)
-        self.review.set_sensitive(False)
+        self._allow_review(False)
 
         def finish() -> bool:
             toast.dismiss()
@@ -477,6 +531,13 @@ class App(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         GLib.set_application_name("Linuxtosh")
+
+    def do_startup(self) -> None:
+        Adw.Application.do_startup(self)
+        provider = Gtk.CssProvider()
+        provider.load_from_string(CSS)
+        Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), provider,
+                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
     def do_activate(self) -> None:
         opened = self.get_active_window()

@@ -77,11 +77,17 @@ headerbar > box.left,
 headerbar > box.right,
 .titlebar > box.right { margin-right: 7px; }
 
-/* O Chromium e o Electron desenham a própria barra e marcam cada parte com esta classe. A folga evita o círculo cortado. */
-headerbar.chromium.titlebar { padding-left: @MARGEM@px; }
-headerbar.chromium button.chromium.titlebutton.close,
-headerbar.chromium button.chromium.titlebutton.minimize,
-headerbar.chromium button.chromium.titlebutton.maximize {
+/* Navegadores em flatpak e snap. Só eles usam estes nomes, e sem a folga cortam a beirada do último botão. */
+headerbar.header-bar { padding: 0 13px; }
+windowcontrols > button.titlebutton.close,
+windowcontrols > button.titlebutton.minimize,
+windowcontrols > button.titlebutton.maximize { margin: 0 2px; }
+
+/* A moldura do Electron. A folga em volta evita o círculo cortado quando o tamanho do texto não é inteiro. */
+headerbar.default-decoration.chromium { padding-left: @MARGEM@px; }
+headerbar.default-decoration.chromium button.chromium.titlebutton.close,
+headerbar.default-decoration.chromium button.chromium.titlebutton.minimize,
+headerbar.default-decoration.chromium button.chromium.titlebutton.maximize {
   min-width: @CIRCULO@px;
   min-height: @CIRCULO@px;
   margin: 0;
