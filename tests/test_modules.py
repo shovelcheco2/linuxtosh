@@ -8,12 +8,13 @@ import tempfile
 from contextlib import contextmanager
 
 import pytest
-from gi.repository import GLib
+from gi.repository import GdkPixbuf, GLib
 
 import linuxtosh.modules
 from linuxtosh.cli import main
 from linuxtosh.core.cursors import NAME as CURSORS
 from linuxtosh.core.engine import describe
+from linuxtosh.core.icons import WINDOW_BUTTONS
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
 from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, dock,
@@ -28,6 +29,12 @@ def fake_icons(monkeypatch):
         for folder in (main, light, dark):
             os.makedirs(os.path.join(folder, "places", "scalable"))
         os.makedirs(os.path.join(main, "apps", "scalable"))
+        for folder in (main, light, dark):
+            write(os.path.join(folder, "index.theme"), "[Icon Theme]\nDirectories=actions/symbolic\n")
+        for folder in (main, dark):
+            for button in WINDOW_BUTTONS:
+                write(os.path.join(folder, "actions", "symbolic", f"window-{button}-symbolic.svg"),
+                      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M4 4h8v8H4z"/></svg>')
         for name, color in (("molde", "#006efd"), ("original", "#7cc1ea")):
             os.makedirs(os.path.join(main, ".pastas", name))
             with open(os.path.join(main, ".pastas", name, "folder.svg"), "w") as file:
@@ -291,6 +298,28 @@ def test_files_icon_follows_folder_color_and_old_install_is_repainted(engine):
     engine.apply("icones", icons())
     with open(tile) as file:
         assert FOLDERS["rosa"] in file.read()
+
+
+def test_qt_gets_colored_buttons_and_gtk_keeps_the_glyph(engine):
+    themes = os.path.join(os.environ["XDG_DATA_HOME"], "icons")
+    for theme in ("Linuxtosh", "Linuxtosh-light", "Linuxtosh-dark"):
+        shutil.rmtree(os.path.join(themes, theme), ignore_errors=True)
+    engine.apply("icones", icons())
+    engine.apply("icones", icons("rosa"))
+    for theme in ("Linuxtosh", "Linuxtosh-light", "Linuxtosh-dark"):
+        root = os.path.join(themes, theme)
+        index = read(os.path.join(root, "index.theme"))
+        assert index.count("[janela/16@2x]") == 1
+        for button, color in WINDOW_BUTTONS.items():
+            name = f"window-{button}-symbolic"
+            assert f"rgb({color})" in read(os.path.join(root, "janela", "16@1x", name + ".svg"))
+            assert not os.path.exists(os.path.join(root, "actions", "symbolic", name + ".svg"))
+            for directory, size in (("16@1x", 16), ("16@2x", 32), ("64@1x", 64)):
+                png = GdkPixbuf.Pixbuf.new_from_file(os.path.join(root, "janela", directory, name + ".symbolic.png"))
+                assert png.get_width() == size
+                assert max(png.get_pixels()[0::4]) == 0 and max(png.get_pixels()[3::4]) > 0
+    assert engine.restore(overwrite=lambda _target: True).complete
+    assert not os.path.exists(os.path.join(themes, "Linuxtosh-dark"))
 
 
 def test_magnify_is_remembered_and_broken_file_is_ignored(engine):

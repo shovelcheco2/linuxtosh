@@ -21,6 +21,8 @@ Desinstalar: `./instalar.sh --remover`. As alterações são desfeitas antes; se
 
 Ubuntu 26.04 com GNOME 50 em Wayland.
 
+Com o módulo de ícones, os programas Qt 6 em Wayland ganham os botões de janela coloridos; o contorno cinza e o espaçamento são do Qt e permanecem.
+
 ## Desenvolvimento
 
 ```bash
