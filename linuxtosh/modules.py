@@ -10,7 +10,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
 from linuxtosh.core.engine import State
-from linuxtosh.core.icons import COMMIT, NAME as ICONS
+from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, Target, TargetError
 
 INTERFACE = "org.gnome.desktop.interface"
@@ -72,6 +72,9 @@ def dock() -> Changes:
         Setting(DOCK, "show-trash"): "true",
         Setting(DOCK, "running-indicator-style"): "'DOT'",
         Setting(DOCK, "custom-theme-shrink"): "true",
+        Setting(DOCK, "dash-max-icon-size"): "44",
+        Setting(DOCK, "transparency-mode"): "'FIXED'",
+        Setting(DOCK, "background-opacity"): "0.85",
     }
 
 
@@ -106,7 +109,7 @@ def bar() -> Changes:
     source = os.path.join(DATA, "extensao")
     folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
     changes: Changes = {}
-    for name in ("extension.js", "central.js", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css"):
+    for name in ("extension.js", "central.js", "icones.js", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css"):
         with open(os.path.join(source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
     changes[ShellExtension(EXTENSION)] = "ligada"
@@ -144,7 +147,7 @@ def folder_choice() -> str:
 
 def icons(folders: str | None = None) -> Changes:
     return {
-        _icon_theme(): f"{COMMIT[:7]} {FOLDERS[folders or folder_choice()]}",
+        _icon_theme(): f"{ICONS_VERSION} {FOLDERS[folders or folder_choice()]}",
         Setting(INTERFACE, "icon-theme"): f"'{ICONS}{'-dark' if _dark() else '-light'}'",
     }
 

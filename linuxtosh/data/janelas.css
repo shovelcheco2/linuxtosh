@@ -116,3 +116,12 @@ windowcontrols > button.maximize:active > image {
     color: rgb(0 0 0 / 80%);
   }
 }
+
+/* Só o Arquivos usa estas classes. O nome dele não cabe na lateral estreita e aparecia cortado. */
+.sidebar-revealer > box > image:first-child {
+  color: var(--accent-color);
+}
+
+window.view .sidebar-pane headerbar windowtitle {
+  opacity: 0;
+}

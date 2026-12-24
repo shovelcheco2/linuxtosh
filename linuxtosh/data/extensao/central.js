@@ -10,6 +10,8 @@ import {PopupAnimation} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
 const SMALL_SLOTS = 4;
+const PINNED_SLOTS = 6;
+const HIDE_OTHERS = 'linuxtosh-ocultar-outros';
 const CALCULATORS = ['org.gnome.Calculator.desktop', 'gnome-calculator_gnome-calculator.desktop'];
 
 function syncStyle(actor) {
@@ -141,6 +143,12 @@ export class Central {
                 grid.add_child(this._sliderTile(item, title));
         }
 
+        if (!this._hidesOthers()) {
+            const pinned = others.slice(0, PINNED_SLOTS);
+            for (let i = 0; i < pinned.length; i += 2)
+                grid.add_child(stack(false, ...pinned.slice(i, i + 2).map(item => this._wideTile(item))));
+        }
+
         const calculator = CALCULATORS.map(id => Shell.AppSystem.get_default().lookup_app(id)).find(Boolean);
         grid.add_child(stack(false,
             dark && this._smallTile(dark),
@@ -149,6 +157,10 @@ export class Central {
             (others.length > 0 || this._extraSliders().length > 0) &&
                 this._tileButton('Outros controles', 'view-more-symbolic', () => this._show('outros'))));
         return grid;
+    }
+
+    _hidesOthers() {
+        return global.get_persistent_state('b', HIDE_OTHERS)?.unpack() ?? false;
     }
 
     _extraSliders() {
@@ -164,6 +176,16 @@ export class Central {
             list.add_child(this._wideTile(item));
         for (const item of this._extraSliders())
             list.add_child(this._sliderTile(item, item.accessible_name ?? ''));
+        const hidden = this._hidesOthers();
+        const pin = new St.Button({
+            style_class: 'linuxtosh-voltar', can_focus: true, x_align: Clutter.ActorAlign.START,
+            label: hidden ? 'Mostrar na Central' : 'Ocultar da Central',
+        });
+        pin.connect('clicked', () => {
+            global.set_persistent_state(HIDE_OTHERS, new GLib.Variant('b', !hidden));
+            this._show('central');
+        });
+        list.add_child(pin);
         return list;
     }
 

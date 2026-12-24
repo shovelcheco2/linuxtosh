@@ -59,6 +59,10 @@
   color: inherit;
 }
 
+#dashtodockContainer.bottom.shrink #dash .dash-background {
+  border-radius: 20px;
+}
+
 #dashtodockContainer.bottom.shrink #dash .dash-item-container {
   margin: 0;
 }

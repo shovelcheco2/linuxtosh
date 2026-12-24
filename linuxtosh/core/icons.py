@@ -21,6 +21,20 @@ VARIANTS = ("", "-light", "-dark")
 MARKER = ".linuxtosh"
 SOURCES = ".pastas"
 TEMPLATE_COLOR = "#006efd"
+# Muda quando o que é desenhado aqui muda, para uma instalação antiga ser repintada sem baixar de novo.
+VERSION = f"{COMMIT[:7]}.2"
+
+FILES_COLOR = "#56a9e6"
+FILES_ICON = """<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64"><defs>\
+<linearGradient id="luz" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".16"/>\
+<stop offset="1" stop-opacity=".12"/></linearGradient>\
+<linearGradient id="frente" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e9eef6"/>\
+</linearGradient></defs>\
+<rect x="4" y="4" width="56" height="56" rx="13" fill="{color}"/>\
+<rect x="4" y="4" width="56" height="56" rx="13" fill="url(#luz)"/>\
+<path d="M13 23a4 4 0 0 1 4-4h9.2a4 4 0 0 1 2.9 1.2l1.7 1.8H47a4 4 0 0 1 4 4v16H13z" fill="#fff" opacity=".62"/>\
+<rect x="13" y="26.5" width="38" height="21" rx="4" fill="url(#frente)"/></svg>
+"""
 
 
 @dataclass(frozen=True)
@@ -63,7 +77,7 @@ class IconTheme:
                         shutil.rmtree(folder)
                 return
             version, color = state.split()
-            if current is None or current.split()[0] != version:
+            if current is None or current.split()[0].split(".")[0] != version.split(".")[0]:
                 self._install()
             self._paint(color)
             with open(self._marker(), "w", encoding="utf-8") as file:
@@ -119,6 +133,8 @@ class IconTheme:
             for folder in (main, dark):
                 with open(os.path.join(folder, "places", "scalable", name), "w", encoding="utf-8") as file:
                     file.write(drawing)
+        with open(os.path.join(main, "apps", "scalable", "file-manager.svg"), "w", encoding="utf-8") as file:
+            file.write(FILES_ICON.format(color=FILES_COLOR if color == "original" else color))
         for folder in (main, dark):
             # O GTK só relê o tema quando a data da pasta raiz muda.
             os.utime(folder)

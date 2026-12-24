@@ -1,4 +1,5 @@
 import os
+from xml.etree import ElementTree
 import subprocess
 
 import pytest
@@ -13,6 +14,7 @@ def fake_icons(monkeypatch):
         main, light, dark = theme._folders()
         for folder in (main, light, dark):
             os.makedirs(os.path.join(folder, "places", "scalable"))
+        os.makedirs(os.path.join(main, "apps", "scalable"))
         for name, color in (("molde", "#006efd"), ("original", "#7cc1ea")):
             os.makedirs(os.path.join(main, ".pastas", name))
             with open(os.path.join(main, ".pastas", name, "folder.svg"), "w") as file:
@@ -130,3 +132,18 @@ def test_foreign_icon_theme_is_not_touched(engine):
     with pytest.raises(TargetError):
         engine.apply("icones", icons("azul"))
     os.rmdir(folder)
+
+
+def test_files_icon_follows_folder_color_and_old_install_is_repainted(engine):
+    root = os.path.join(os.environ["XDG_DATA_HOME"], "icons", "Linuxtosh")
+    tile, marker = os.path.join(root, "apps", "scalable", "file-manager.svg"), os.path.join(root, ".linuxtosh")
+    engine.apply("icones", icons("rosa"))
+    ElementTree.parse(tile)
+    with open(marker) as file:
+        old = file.read().replace(".2 ", " ")
+    with open(marker, "w") as file:
+        file.write(old)
+    os.remove(tile)
+    engine.apply("icones", icons())
+    with open(tile) as file:
+        assert FOLDERS["rosa"] in file.read()
