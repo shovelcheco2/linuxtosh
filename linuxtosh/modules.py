@@ -1,5 +1,6 @@
 import base64
 import configparser
+import glob
 import json
 import os
 import re
@@ -15,7 +16,8 @@ from linuxtosh.core.cursors import NAME as CURSORS, VERSION as CURSORS_VERSION
 from linuxtosh.core.engine import State
 from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, Setting, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, Setting, ShellExtension,
+                                    Target, TargetError)
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -35,6 +37,10 @@ FLATPAK_THEME = "xdg-config/gtk-4.0"
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
 RADII = (16, 26, 10)
+VSCODE_FOLDERS = ("Code", "Code - Insiders", "Code - OSS", "VSCodium", "VSCodium - Insiders", "Cursor", "Windsurf")
+# Só a moldura do sistema segue o tema. As outras três evitam uma segunda barra e deixam os menus num botão.
+VSCODE_FRAME = {"window.titleBarStyle": "native", "window.customTitleBarVisibility": "never",
+                "window.menuBarVisibility": "compact", "window.menuStyle": "custom"}
 RADIUS = re.compile(rb"(--window-radius: )(\d+)(px)")
 
 # As cores de destaque do macOS, com o nome no GNOME e no tema Yaru.
@@ -209,6 +215,8 @@ def firefox_profiles() -> list[str]:
 
 
 def available(module: str) -> bool:
+    if module == "editores":
+        return bool(_editors())
     return module != "firefox" or bool(firefox_profiles())
 
 
@@ -250,6 +258,27 @@ def firefox(radius: int | None = None) -> Changes:
     changes: Changes = {}
     for profile in profiles:
         changes |= _firefox_profile(profile, radius)
+    return changes
+
+
+def _editors() -> Changes:
+    changes: Changes = {}
+    sandboxes = glob.glob(os.path.join(GLib.get_home_dir(), ".var", "app", "*", "config"))
+    for root in (GLib.get_user_config_dir(), *sorted(sandboxes)):
+        obsidian = os.path.join(root, "obsidian")
+        if os.path.isfile(path := os.path.join(obsidian, "obsidian.json")):
+            changes[JsonKey(path, ("frame",), obsidian)] = '"native"'
+        for name in VSCODE_FOLDERS:
+            if os.path.isdir(folder := os.path.join(root, name)):
+                path = os.path.join(folder, "User", "settings.json")
+                changes |= {CommentedJsonKey(path, key): json.dumps(value) for key, value in VSCODE_FRAME.items()}
+    return changes
+
+
+def editors() -> Changes:
+    changes = _editors()
+    if not changes:
+        raise TargetError("Nem o VS Code nem o Obsidian foram encontrados. Abra o programa uma vez e tente de novo")
     return changes
 
 
@@ -330,6 +359,7 @@ def pointer() -> Changes:
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
     "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox,
+    "editores": editors,
 }
 
 # Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
@@ -341,6 +371,8 @@ NOTICES = {
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema. "
                "Os flatpaks ganham permissão para ler a pasta do tema.",
     "firefox": "O Firefox muda ao ser fechado e aberto de novo. Vale para todos os perfis dele.",
+    "editores": "Feche o Obsidian antes de aplicar; o VS Code muda ao ser reaberto. As cores dos botões vêm do módulo "
+                "Janelas. No VS Code, os menus ficam no botão de três linhas e a busca do topo some (Ctrl+P continua).",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo. Com ela na tela, o vidro muda na hora.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "O estilo tingido só funciona com a barra superior ligada. "

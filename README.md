@@ -21,12 +21,16 @@ Desinstalar: `./instalar.sh --remover`. As alterações são desfeitas antes; se
 
 Ubuntu 26.04 com GNOME 50 em Wayland.
 
+## Uso
+
+O módulo `editores` troca a barra de título do VS Code (e do VSCodium, Cursor e Windsurf) e do Obsidian pela do sistema, com os botões coloridos do módulo `janelas`. Ele muda só essas opções nas configurações de cada programa, sem mexer nos cofres do Obsidian.
+
 ## Desenvolvimento
 
 ```bash
 python3 -m linuxtosh             # abre a janela
-python3 -m linuxtosh previa cor icones seta janelas firefox botoes fonte dock barra    # mostra o que mudaria
-python3 -m linuxtosh aplicar cor icones seta janelas firefox botoes fonte dock barra
+python3 -m linuxtosh previa cor icones seta janelas firefox editores botoes fonte dock barra    # mostra o que mudaria
+python3 -m linuxtosh aplicar cor icones seta janelas firefox editores botoes fonte dock barra
 python3 -m linuxtosh aplicar janelas --canto 10    # 16 (padrão), 26 ou 10
 python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro --estilo padrao
 python3 -m linuxtosh aplicar dock --tamanho 44 --aumento minimo --velocidade normal

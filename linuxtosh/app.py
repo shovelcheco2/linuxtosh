@@ -14,7 +14,8 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, ShellExtension, Target,
+                                    TargetError)
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
                                firefox, folder_choice, glass_choice, icons, magnify_choice, speed_choice, style_choice,
@@ -27,6 +28,7 @@ ERRORS = (ApplyError, RegistryError, TargetError)
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK 4"),
     "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
+    "editores": ("VS Code e Obsidian", "Barra de título do sistema, com os botões das janelas"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
@@ -66,6 +68,8 @@ LABELS = {
 
 
 def label(target: Target) -> str:
+    if isinstance(target, (JsonKey, CommentedJsonKey)):
+        return str(target).replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, File):
         return target.path.replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, ShellExtension):

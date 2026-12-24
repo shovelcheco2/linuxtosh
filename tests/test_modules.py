@@ -61,6 +61,14 @@ def gtk_css():
 
 
 @pytest.fixture
+def vscode_folder():
+    folder = os.path.join(os.environ["XDG_CONFIG_HOME"], "Code")
+    os.makedirs(folder)
+    yield folder
+    shutil.rmtree(folder)
+
+
+@pytest.fixture
 def firefox_profile():
     root = os.path.join(os.environ["HOME"], "snap", "firefox", "common", ".mozilla", "firefox")
     profile = os.path.join(root, "teste.default")
@@ -84,7 +92,7 @@ def read(path):
 
 
 @pytest.mark.parametrize("module", MODULES)
-def test_apply_twice_and_restore(engine, module, firefox_profile):
+def test_apply_twice_and_restore(engine, module, firefox_profile, vscode_folder):
     if module == "dock" and DOCK not in subprocess.check_output(["gsettings", "list-schemas"], text=True):
         pytest.skip("sem o dock do Ubuntu")
     before = subprocess.check_output(["dconf", "dump", "/"])
