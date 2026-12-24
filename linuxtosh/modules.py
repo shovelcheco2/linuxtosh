@@ -24,6 +24,7 @@ from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconThe
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
 DOCK = "org.gnome.shell.extensions.dash-to-dock"
+JUST_PERFECTION = "just-perfection-desktop@just-perfection"
 
 FONT_FAMILY = "Inter Variable"
 FONT_FILES = ("InterVariable.ttf", "InterVariable-Italic.ttf")
@@ -389,6 +390,12 @@ def bar(glass: str | None = None) -> Changes:
     fullscreen = Setting("org.gnome.desktop.wm.keybindings", "toggle-fullscreen")
     current = fullscreen.read()
     changes[fullscreen] = "['<Control><Super>f']" if current in ("@as []", "[]", "['']", None) else current
+    # Ligada depois do Linuxtosh, ela põe o relógio no centro e mostra o indicador de áreas, a não ser que o usuário
+    # tenha escolhido outra coisa nela.
+    for key, value in (("clock-menu-position", "1"), ("activities-button", "false")):
+        option = Setting("org.gnome.shell.extensions.just-perfection", key, extension=JUST_PERFECTION)
+        if not option.uninstalled():
+            changes[option] = option.read() or value
     changes[ShellExtension(EXTENSION)] = "ligada"
     return changes
 

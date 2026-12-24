@@ -18,7 +18,7 @@ from linuxtosh.core.engine import describe
 from linuxtosh.core.icons import WINDOW_BUTTONS
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, JsonKey, Setting, ShellExtension, TargetError
-from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, browsers, dock,
+from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, JUST_PERFECTION, MODULES, WINDOWS, _options, available, bar, browsers, dock,
                                dock_size, firefox, gecko_profiles, folder_choice, font, glass_choice, icons,
                                magnify_choice, pointer, speed_choice, style_choice, window_radius, windows, lock)
 
@@ -311,6 +311,53 @@ def test_extension_keeps_the_others(engine):
     assert enabled.strings() == ["antes@x", "depois@x"]
     enabled.write(None)
     disabled.write(None)
+
+
+@pytest.fixture
+def just_perfection():
+    folder = os.path.join(os.environ["XDG_DATA_HOME"], "gnome-shell", "extensions", JUST_PERFECTION)
+    os.makedirs(os.path.join(folder, "schemas"))
+    schema = "org.gnome.shell.extensions.just-perfection"
+    write(os.path.join(folder, "schemas", f"{schema}.gschema.xml"),
+          f'<schemalist><schema id="{schema}" path="/org/gnome/shell/extensions/just-perfection/">'
+          '<key type="b" name="activities-button"><default>true</default></key>'
+          '<key type="i" name="clock-menu-position"><default>0</default></key></schema></schemalist>')
+    subprocess.run(["glib-compile-schemas", os.path.join(folder, "schemas")], check=True)
+    clock, spaces = (Setting(schema, key, extension=JUST_PERFECTION)
+                     for key in ("clock-menu-position", "activities-button"))
+    yield folder, clock, spaces
+    if os.path.exists(folder):
+        clock.write(None)
+        spaces.write(None)
+        shutil.rmtree(folder)
+
+
+def test_bar_fits_just_perfection_and_gives_it_back(engine, just_perfection):
+    _, clock, spaces = just_perfection
+    engine.apply("barra", bar())
+    assert (clock.read(), spaces.read()) == ("1", "false")
+    assert engine.apply("barra", bar()) == []
+    assert engine.restore().complete
+    assert (clock.read(), spaces.read()) == (None, None)
+
+
+def test_bar_respects_choices_made_in_just_perfection(engine, just_perfection):
+    _, clock, spaces = just_perfection
+    clock.write("2")
+    engine.apply("barra", bar())
+    assert (clock.read(), spaces.read()) == ("2", "false")
+    assert engine.restore().complete
+    assert (clock.read(), spaces.read()) == ("2", None)
+
+
+def test_bar_survives_just_perfection_being_removed(engine, just_perfection):
+    folder, clock, spaces = just_perfection
+    engine.apply("barra", bar())
+    clock.write(None)
+    spaces.write(None)
+    shutil.rmtree(folder)
+    assert engine.apply("barra", bar()) == []
+    assert engine.restore().complete
 
 
 def test_folder_color_changes_and_is_remembered(engine):

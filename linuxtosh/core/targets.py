@@ -20,19 +20,40 @@ class Setting:
     schema: str
     key: str
     path: str | None = None
+    # Extensões guardam o esquema na própria pasta, fora da lista do sistema.
+    extension: str | None = None
 
     def __str__(self) -> str:
         return f"{self.schema} {self.key}"
 
+    def _source(self) -> Gio.SettingsSchemaSource | None:
+        source = Gio.SettingsSchemaSource.get_default()
+        if self.extension is None:
+            return source
+        for root in (GLib.get_user_data_dir(), *GLib.get_system_data_dirs()):
+            folder = os.path.join(root, "gnome-shell", "extensions", self.extension, "schemas")
+            if os.path.exists(os.path.join(folder, "gschemas.compiled")):
+                try:
+                    return Gio.SettingsSchemaSource.new_from_directory(folder, source, True)
+                except GLib.Error as error:
+                    raise TargetError(f"{self}: {error.message}") from error
+        return None
+
+    def uninstalled(self) -> bool:
+        return self.extension is not None and self._source() is None
+
     def _open(self) -> tuple[Gio.Settings, Gio.SettingsSchemaKey]:
         # Gio.Settings encerra o processo quando o esquema ou a chave não existem.
-        source = Gio.SettingsSchemaSource.get_default()
+        source = self._source()
         schema = source.lookup(self.schema, True) if source else None
         if schema is None or not schema.has_key(self.key):
             raise TargetError(f"{self}: configuração inexistente neste sistema")
         return Gio.Settings.new_full(schema, None, self.path), schema.get_key(self.key)
 
     def read(self) -> str | None:
+        # Sem a extensão não há o que restaurar, e isso não pode travar o resto.
+        if self.uninstalled():
+            return None
         value = self._open()[0].get_user_value(self.key)
         return None if value is None else value.print_(True)
 
@@ -73,7 +94,8 @@ class Setting:
         return []
 
     def to_dict(self) -> dict:
-        return {"tipo": "chave", "esquema": self.schema, "chave": self.key, "caminho": self.path}
+        data = {"tipo": "chave", "esquema": self.schema, "chave": self.key, "caminho": self.path}
+        return data if self.extension is None else {**data, "extensao": self.extension}
 
 
 @dataclass(frozen=True)
@@ -393,7 +415,7 @@ Target = Setting | File | JsonKey | JsonListItem | CommentedJsonKey | ShellExten
 
 def from_dict(data: dict) -> Target:
     if data["tipo"] == "chave":
-        return Setting(data["esquema"], data["chave"], data["caminho"])
+        return Setting(data["esquema"], data["chave"], data["caminho"], data.get("extensao"))
     if data["tipo"] == "arquivo":
         return File(data["caminho"])
     if data["tipo"] == "json":
