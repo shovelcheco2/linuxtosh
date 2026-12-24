@@ -91,7 +91,7 @@ headerbar.default-decoration.chromium button.chromium.titlebutton.maximize {
   min-width: @CIRCULO@px;
   min-height: @CIRCULO@px;
   margin: 0;
-  padding: @FOLGA@px;
+  padding: 1px @DEPOIS@px 1px @ANTES@px;
   background-clip: content-box;
   box-shadow: none;
 }

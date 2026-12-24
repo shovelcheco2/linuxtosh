@@ -196,14 +196,15 @@ def _gtk_themes(config: str, radius: int | None) -> Changes:
     gtk3 = os.path.join(config, "gtk-3.0")
     changes = {**_themed(os.path.join(config, "gtk-4.0"), "gtk.css", "janelas.css", radius),
                **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius)}
-    # O Electron aplica o tamanho do texto do GNOME à barra inteira e separa os botões por 6 px.
+    # O Electron aplica o tamanho do texto do GNOME à barra inteira e separa os botões por 6 px. O GTK 3 trunca frações.
     scale = float(Setting(INTERFACE, "text-scaling-factor").read() or 1)
-    circle, center = 12 / scale, 20 / scale
-    button = max(round(center - 6), circle)
+    circle = round(12 / scale)
+    gap = max(round(20 / scale) - 6 - circle, 0)
+    margin = round(20 / scale - circle / 2) - gap // 2
     theme = File(os.path.join(gtk3, "linuxtosh.css"))
     css = base64.b64decode(changes[theme]["conteudo"])
-    for mark, size in ((b"@CIRCULO@", circle), (b"@FOLGA@", (button - circle) / 2), (b"@MARGEM@", center - button / 2)):
-        css = css.replace(mark, b"%.2f" % size)
+    for mark, size in ((b"@CIRCULO@", circle), (b"@ANTES@", gap // 2), (b"@DEPOIS@", gap - gap // 2), (b"@MARGEM@", margin)):
+        css = css.replace(mark, b"%d" % size)
     changes[theme] = File.content(css)
     return changes
 

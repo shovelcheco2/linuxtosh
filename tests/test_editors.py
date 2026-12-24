@@ -143,7 +143,7 @@ def test_editors_need_an_installed_program(config, vault):
     os.makedirs(os.path.join(config, "Code"))
 
 
-@pytest.mark.parametrize("scale, circle", [("1.0", "12.00"), ("0.9", "13.33"), ("1.5", "8.00")])
+@pytest.mark.parametrize("scale, circle", [("1.0", "12"), ("0.9", "13"), ("1.5", "8")])
 def test_electron_buttons_ignore_the_text_scale(engine, scale, circle):
     engine.apply("fonte", {Setting(INTERFACE, "text-scaling-factor"): scale})
     engine.apply("janelas", windows())

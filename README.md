@@ -23,7 +23,7 @@ Ubuntu 26.04 com GNOME 50 em Wayland.
 
 Os botões de janela do macOS valem também no Brave, Chrome, Chromium e Edge, incluindo os apps web; feche-os antes de aplicar ou restaurar. Vivaldi e Opera desenham a própria barra e ficam como estão.
 
-No VS Code (e no VSCodium, Cursor e Windsurf), a barra de título passa a ser a do sistema, e os menus ficam no botão de três linhas. No Obsidian, os botões vêm de um snippet CSS gravado em cada cofre, que só vale no Linux; feche-o antes de aplicar ou restaurar.
+No VS Code (e no VSCodium, Cursor e Windsurf), a barra de título passa a ser a do sistema, e os menus ficam no botão de três linhas. No Obsidian, os botões vêm de um snippet CSS gravado em cada cofre, que só vale no Linux; feche o programa antes de aplicar ou restaurar.
 
 ## Desenvolvimento
 

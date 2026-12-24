@@ -1,72 +1,83 @@
 /* Linuxtosh: botões de janela à esquerda. Só vale no Linux; Mac, Windows e celular ignoram este arquivo. */
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl, .is-fullscreen) {
-  --frame-left-space: calc(80px - var(--frame-ribbon-left));
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl, .mod-rtl, .is-fullscreen) {
+  --botao: 12px;
+  --frame-left-space: calc(var(--botao) * 6.5 + 30px - var(--frame-ribbon-left));
   --frame-right-space: 0px;
-}
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right {
-  left: 0;
-  right: auto;
-  gap: 8px;
-  padding: 0 14px;
-  background: none;
-}
+  &.is-popout-window {
+    --frame-left-space: calc(var(--botao) * 6);
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-left {
-  display: none;
-}
+  /* Com o texto do GNOME em 0,9 a janela inteira encolhe, e os botões precisam compensar. */
+  @media (min-resolution: 0.88dppx) and (max-resolution: 0.93dppx) {
+    --botao: 13.24px;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right .titlebar-button {
-  width: 12px;
-  height: 12px;
-  margin: auto 0;
-  padding: 0;
-  justify-content: center;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
-  background: rgba(128, 128, 128, 0.4);
-  color: transparent;
-}
+  .sidebar-toggle-button.mod-left {
+    position: absolute;
+    left: calc(var(--botao) * 6.5);
+    width: 30px;
+    padding-inline: 0;
+    z-index: 1;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right svg {
-  width: 9px;
-  height: 9px;
-  fill: none;
-  stroke: none;
-}
+  /* Esta área de arrastar a janela fica por cima de fechar e minimizar e engoliria os cliques. */
+  .workspace-ribbon.mod-primary::before {
+    -webkit-app-region: no-drag;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right:hover .titlebar-button {
-  color: rgba(0, 0, 0, 0.65);
-}
+  .titlebar-button-container.mod-left {
+    display: none;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right .mod-close {
-  order: -1;
-}
+  .titlebar-button-container.mod-right {
+    left: 0;
+    right: auto;
+    gap: calc(var(--botao) * 2 / 3);
+    padding: 0 calc(var(--botao) * 7 / 6);
+    background: none;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl):is(.is-focused, :has(.titlebar-button-container.mod-right:hover)) .titlebar-button-container.mod-right .mod-close {
-  background: #ff5f57;
-}
+  .titlebar-button-container.mod-right .titlebar-button {
+    width: var(--botao);
+    height: var(--botao);
+    margin: auto 0;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(128, 128, 128, 0.4);
+    color: transparent;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl):is(.is-focused, :has(.titlebar-button-container.mod-right:hover)) .titlebar-button-container.mod-right .mod-minimize {
-  background: #febc2e;
-}
+  .titlebar-button-container.mod-right svg {
+    width: 75%;
+    height: 75%;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl):is(.is-focused, :has(.titlebar-button-container.mod-right:hover)) .titlebar-button-container.mod-right .mod-maximize {
-  background: #28c840;
-}
+  .titlebar-button-container.mod-right:hover .titlebar-button {
+    color: rgba(0, 0, 0, 0.65);
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right .titlebar-button:active {
-  filter: brightness(0.8);
-}
+  .titlebar-button-container.mod-right .titlebar-button:active {
+    filter: brightness(0.8);
+  }
 
-/* Com a faixa de ícones fixa, o Obsidian põe o botão da barra lateral na linha das abas, como no Mac. */
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .workspace-ribbon.mod-primary {
-  position: fixed;
-  top: 0;
-  bottom: 0;
-  left: 0;
-}
+  .titlebar-button-container.mod-right .mod-close {
+    order: -1;
+  }
 
-body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .workspace {
-  padding-left: var(--ribbon-width);
+  &.is-focused .mod-right .titlebar-button.mod-close,
+  .mod-right:hover .titlebar-button.mod-close {
+    background: #ff5f57;
+  }
+
+  &.is-focused .mod-right .titlebar-button.mod-minimize,
+  .mod-right:hover .titlebar-button.mod-minimize {
+    background: #febc2e;
+  }
+
+  &.is-focused .mod-right .titlebar-button.mod-maximize,
+  .mod-right:hover .titlebar-button.mod-maximize {
+    background: #28c840;
+  }
 }
