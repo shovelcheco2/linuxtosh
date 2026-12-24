@@ -14,7 +14,8 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, JsonKey, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem,
+                                    ShellExtension, Target, TargetError)
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
                                firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, speed_choice,
@@ -30,6 +31,7 @@ TITLES = {
     "firefox": (", ".join(dict.fromkeys(gecko_profiles().values())) or "Firefox",
                 "Botões, cantos e cores iguais aos das janelas"),
     "navegadores": ("Brave, Chrome e Edge", "Botões de janela do macOS, também nos apps web"),
+    "editores": ("VS Code e Obsidian", "Botões de janela do macOS"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
@@ -93,6 +95,10 @@ def label(target: Target) -> str:
         return "Cursores MacTahoe"
     if isinstance(target, IconTheme):
         return "Ícones MacTahoe"
+    if isinstance(target, JsonListItem):
+        return f"{target.path} {target.item}".replace(GLib.get_home_dir(), "~", 1)
+    if isinstance(target, CommentedJsonKey) or isinstance(target, JsonKey) and target.keys == ("frame",):
+        return str(target).replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, JsonKey):
         profile = os.path.basename(os.path.dirname(target.path))
         return f"Tema do {target.program}" + ("" if profile == "Default" else f" ({profile})")

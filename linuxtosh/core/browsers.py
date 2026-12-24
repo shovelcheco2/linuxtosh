@@ -15,7 +15,7 @@ BROWSERS = {
 
 
 def program_name(folder: str) -> str:
-    return next((name for path, name in BROWSERS.items() if folder.endswith(f"/{path}")), os.path.basename(folder))
+    return next((name for path, name in BROWSERS.items() if folder.endswith(f"/{path}")), os.path.basename(folder).capitalize())
 
 
 def _from_launchers() -> list[str]:

@@ -1,5 +1,6 @@
 import base64
 import configparser
+import glob
 import json
 import os
 import re
@@ -16,7 +17,8 @@ from linuxtosh.core.cursors import NAME as CURSORS, VERSION as CURSORS_VERSION
 from linuxtosh.core.engine import State
 from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, JsonKey, Setting, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem, Setting,
+                                    ShellExtension, Target, TargetError)
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -45,6 +47,10 @@ FLATPAK_THEMES = ("xdg-config/gtk-4.0", "xdg-config/gtk-3.0")
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
 RADII = (16, 26, 10)
+VSCODE_FOLDERS = ("Code", "Code - Insiders", "Code - OSS", "VSCodium", "VSCodium - Insiders", "Cursor", "Windsurf")
+# Só a moldura do sistema segue o tema. As outras três evitam uma segunda barra e deixam os menus num botão.
+VSCODE_FRAME = {"window.titleBarStyle": "native", "window.customTitleBarVisibility": "never",
+                "window.menuBarVisibility": "compact", "window.menuStyle": "custom"}
 # O GTK 3 não tem variáveis CSS: o arquivo dele marca o lugar do raio.
 RADIUS = re.compile(rb"(?<=--window-radius: )\d+(?=px)|@RAIO@")
 
@@ -196,8 +202,20 @@ def _flatpak_theme() -> Changes:
 
 
 def _gtk_themes(config: str, radius: int | None) -> Changes:
-    return {**_themed(os.path.join(config, "gtk-4.0"), "gtk.css", "janelas.css", radius),
-            **_themed(os.path.join(config, "gtk-3.0"), "gtk.css", "janelas-gtk3.css", radius)}
+    gtk3 = os.path.join(config, "gtk-3.0")
+    changes = {**_themed(os.path.join(config, "gtk-4.0"), "gtk.css", "janelas.css", radius),
+               **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius)}
+    # O Electron aplica o tamanho do texto do GNOME à barra inteira e separa os botões por 6 px. O GTK 3 trunca frações.
+    scale = float(Setting(INTERFACE, "text-scaling-factor").read() or 1)
+    circle = round(12 / scale)
+    gap = max(round(20 / scale) - 6 - circle, 0)
+    margin = round(20 / scale - circle / 2) - gap // 2
+    theme = File(os.path.join(gtk3, "linuxtosh.css"))
+    css = base64.b64decode(changes[theme]["conteudo"])
+    for mark, size in ((b"@CIRCULO@", circle), (b"@ANTES@", gap // 2), (b"@DEPOIS@", gap - gap // 2), (b"@MARGEM@", margin)):
+        css = css.replace(mark, b"%d" % size)
+    changes[theme] = File.content(css)
+    return changes
 
 
 def windows(radius: int | None = None) -> Changes:
@@ -230,6 +248,8 @@ def gecko_profiles() -> dict[str, str]:
 
 
 def available(module: str) -> bool:
+    if module == "editores":
+        return bool(_editors())
     if module == "firefox":
         return bool(gecko_profiles())
     return module != "navegadores" or bool(browser_profiles())
@@ -273,6 +293,44 @@ def firefox(radius: int | None = None) -> Changes:
     changes: Changes = {}
     for profile, app in profiles.items():
         changes |= _gecko_profile(profile, app, radius)
+    return changes
+
+
+def _obsidian(folder: str) -> Changes:
+    path = os.path.join(folder, "obsidian.json")
+    vaults = JsonKey(path, ("vaults",), folder).read()
+    if vaults is None:
+        return {}
+    with open(os.path.join(DATA, "obsidian.css"), "rb") as file:
+        css = File.content(file.read())
+    changes: Changes = {}
+    for vault in json.loads(vaults).values():
+        # A pasta de configuração pode ter outro nome; workspace.json é a dela no computador.
+        for workspace in sorted(glob.glob(os.path.join(glob.escape(vault["path"]), ".*", "workspace.json"))):
+            config = os.path.dirname(workspace)
+            changes[File(os.path.join(config, "snippets", "linuxtosh.css"))] = css
+            appearance = os.path.join(config, "appearance.json")
+            changes[JsonListItem(appearance, ("enabledCssSnippets",), folder, "linuxtosh")] = '"linuxtosh"'
+    # Os botões do snippet só existem na moldura oculta, a padrão do Obsidian.
+    return changes and {**changes, JsonKey(path, ("frame",), folder): None}
+
+
+def _editors() -> Changes:
+    changes: Changes = {}
+    sandboxes = glob.glob(os.path.join(GLib.get_home_dir(), ".var", "app", "*", "config"))
+    for root in (GLib.get_user_config_dir(), *sorted(sandboxes)):
+        changes |= _obsidian(os.path.join(root, "obsidian"))
+        for name in VSCODE_FOLDERS:
+            if os.path.isdir(folder := os.path.join(root, name)):
+                path = os.path.join(folder, "User", "settings.json")
+                changes |= {CommentedJsonKey(path, key): json.dumps(value) for key, value in VSCODE_FRAME.items()}
+    return changes
+
+
+def editors() -> Changes:
+    changes = _editors()
+    if not changes:
+        raise TargetError("Nem o VS Code nem o Obsidian foram encontrados. Abra o programa uma vez e tente de novo")
     return changes
 
 
@@ -373,6 +431,7 @@ def pointer() -> Changes:
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
     "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox, "navegadores": browsers,
+    "editores": editors,
 }
 
 # Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
@@ -385,6 +444,9 @@ NOTICES = {
                "Os flatpaks ganham permissão para ler as pastas do tema.",
     "firefox": "O Firefox, o Thunderbird e os navegadores parecidos mudam ao serem fechados e abertos de novo. "
                "Vale para todos os perfis.",
+    "editores": "Feche o Obsidian antes de aplicar ou desfazer: os botões dele vêm de um arquivo gravado em cada cofre, que "
+                "só vale no Linux. No VS Code, as cores vêm do módulo Janelas, os menus ficam no botão de três linhas e a "
+                "busca do topo some (Ctrl+P continua).",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo. Com ela na tela, o vidro muda na hora.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "O estilo tingido só funciona com a barra superior ligada. "

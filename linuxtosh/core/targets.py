@@ -2,6 +2,7 @@ import base64
 import glob
 import json
 import os
+import re
 import stat
 import tempfile
 from dataclasses import dataclass
@@ -228,6 +229,129 @@ class JsonKey:
 
 
 @dataclass(frozen=True)
+class JsonListItem(JsonKey):
+    """Um item de uma lista do JSON: os outros podem mudar à vontade entre aplicar e restaurar."""
+    item: str = ""
+
+    def _items(self) -> tuple[dict, list]:
+        data = self._load() if os.path.exists(self.path) else {}
+        items = data.get(self.keys[0]) or []
+        if not isinstance(items, list):
+            raise TargetError(f"{self}: o arquivo não tem o formato esperado")
+        return data, items
+
+    def read(self) -> str | None:
+        return self._dump(self.item) if self.item in self._items()[1] else None
+
+    def write(self, state: str | None) -> None:
+        if self.in_use():
+            raise TargetError(close_first([self.program]))
+        data, items = self._items()
+        items = [item for item in items if item != self.item] + ([self.item] if state else [])
+        data[self.keys[0]] = items
+        if not items:
+            del data[self.keys[0]]
+        file = File(os.path.realpath(self.path))
+        mode = (file.read() or {}).get("modo", 0o644)
+        file.write(File.content(json.dumps(data, ensure_ascii=False, indent=2).encode(), mode))
+
+    def to_dict(self) -> dict:
+        return {**super().to_dict(), "tipo": "item-json", "item": self.item}
+
+
+JSON_TOKEN = re.compile(r'(?P<ignored>[\s\ufeff]+|//[^\r\n]*|/\*.*?\*/)|"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"/]+',
+                        re.DOTALL)
+
+
+@dataclass(frozen=True)
+class CommentedJsonKey:
+    """Uma chave de primeiro nível de um JSON com comentários e vírgula sobrando. O resto do texto não muda."""
+    path: str
+    key: str
+
+    def __str__(self) -> str:
+        return f"{self.path} {self.key}"
+
+    def _load(self) -> str:
+        try:
+            # Sem newline="", as quebras de linha do Windows seriam trocadas.
+            with open(self.path, encoding="utf-8", newline="") as file:
+                return file.read()
+        except FileNotFoundError:
+            return ""
+        except OSError as error:
+            raise TargetError(f"{self}: {error.strerror}") from error
+        except UnicodeDecodeError as error:
+            raise TargetError(f"{self}: o arquivo não está em UTF-8") from error
+
+    def _find(self, text: str) -> tuple[list[re.Match], int | None]:
+        """Os símbolos do texto, sem espaços nem comentários, e a posição da chave entre eles."""
+        tokens: list[re.Match] = []
+        depth = position = 0
+        found = None
+        while position < len(text):
+            token = JSON_TOKEN.match(text, position)
+            if token is None:
+                break
+            position = token.end()
+            if token["ignored"]:
+                continue
+            if token[0] == ":" and depth == 1 and tokens[-1][0] == json.dumps(self.key):
+                found = len(tokens) - 1
+            depth += (token[0] in "{[") - (token[0] in "}]")
+            tokens.append(token)
+            if depth < 1:
+                break
+        rest = JSON_TOKEN.sub(lambda token: "" if token["ignored"] else token[0], text[position:])
+        if rest or depth or tokens and tokens[0][0] != "{" or found is not None and tokens[found + 2][0] in "{[,}":
+            raise TargetError(f"{self}: o arquivo não tem o formato esperado")
+        return tokens, found
+
+    def read(self) -> str | None:
+        tokens, found = self._find(self._load())
+        if found is None:
+            return None
+        try:
+            return self.normalize(tokens[found + 2][0])
+        except ValueError as error:
+            raise TargetError(f"{self}: o valor não é válido") from error
+
+    def normalize(self, state: str | None) -> str | None:
+        return None if state is None else json.dumps(json.loads(state), ensure_ascii=False)
+
+    def write(self, state: str | None) -> None:
+        text = self._load()
+        tokens, found = self._find(text)
+        if found is None and state is None:
+            return
+        if not tokens:
+            text = f"{text}\n{{}}\n" if text else "{}\n"
+            tokens, _ = self._find(text)
+        if found is None:
+            line = "\r\n" if "\r\n" in text else "\n"
+            start = end = tokens[0].end()
+            new = f"{line}    {json.dumps(self.key)}: {state}" + (line if len(tokens) == 2 else ",")
+        elif state is not None:
+            (start, end), new = tokens[found + 2].span(), state
+        else:
+            start, new = tokens[found].start(), ""
+            end = tokens[found + 3 if tokens[found + 3][0] == "," else found + 2].end()
+            blank = len(text[:start].rstrip())
+            # Depois de um comentário de linha, juntar as linhas comentaria o que vem a seguir.
+            if blank == tokens[found - 1].end() or text[end] in "\r\n":
+                start = blank
+        file = File(os.path.realpath(self.path))
+        mode = (file.read() or {}).get("modo", 0o644)
+        file.write(File.content((text[:start] + new + text[end:]).encode(), mode))
+
+    def missing_parents(self) -> list[str]:
+        return []
+
+    def to_dict(self) -> dict:
+        return {"tipo": "json-comentado", "caminho": self.path, "chave": self.key}
+
+
+@dataclass(frozen=True)
 class ShellExtension:
     """Liga ou desliga uma extensão sem tocar nas outras da lista, que é compartilhada."""
     uuid: str
@@ -264,7 +388,7 @@ class ShellExtension:
         return {"tipo": "extensao", "uuid": self.uuid}
 
 
-Target = Setting | File | JsonKey | ShellExtension | IconTheme | CursorTheme
+Target = Setting | File | JsonKey | JsonListItem | CommentedJsonKey | ShellExtension | IconTheme | CursorTheme
 
 
 def from_dict(data: dict) -> Target:
@@ -274,6 +398,10 @@ def from_dict(data: dict) -> Target:
         return File(data["caminho"])
     if data["tipo"] == "json":
         return JsonKey(data["caminho"], tuple(data["chaves"]), data["perfil"])
+    if data["tipo"] == "item-json":
+        return JsonListItem(data["caminho"], tuple(data["chaves"]), data["perfil"], data["item"])
+    if data["tipo"] == "json-comentado":
+        return CommentedJsonKey(data["caminho"], data["chave"])
     if data["tipo"] == "extensao":
         return ShellExtension(data["uuid"])
     if data["tipo"] == "icones":

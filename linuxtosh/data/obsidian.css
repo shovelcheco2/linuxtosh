@@ -1,0 +1,83 @@
+/* Linuxtosh: botões de janela à esquerda. Só vale no Linux; Mac, Windows e celular ignoram este arquivo. */
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl, .mod-rtl, .is-fullscreen) {
+  --botao: 12px;
+  --frame-left-space: calc(var(--botao) * 6.5 + 30px - var(--frame-ribbon-left));
+  --frame-right-space: 0px;
+
+  &.is-popout-window {
+    --frame-left-space: calc(var(--botao) * 6);
+  }
+
+  /* Com o texto do GNOME em 0,9 a janela inteira encolhe, e os botões precisam compensar. */
+  @media (min-resolution: 0.88dppx) and (max-resolution: 0.93dppx) {
+    --botao: 13.24px;
+  }
+
+  .sidebar-toggle-button.mod-left {
+    position: absolute;
+    left: calc(var(--botao) * 6.5);
+    width: 30px;
+    padding-inline: 0;
+    z-index: 1;
+  }
+
+  /* Esta área de arrastar a janela fica por cima de fechar e minimizar e engoliria os cliques. */
+  .workspace-ribbon.mod-primary::before {
+    -webkit-app-region: no-drag;
+  }
+
+  .titlebar-button-container.mod-left {
+    display: none;
+  }
+
+  .titlebar-button-container.mod-right {
+    left: 0;
+    right: auto;
+    gap: calc(var(--botao) * 2 / 3);
+    padding: 0 calc(var(--botao) * 7 / 6);
+    background: none;
+  }
+
+  .titlebar-button-container.mod-right .titlebar-button {
+    width: var(--botao);
+    height: var(--botao);
+    margin: auto 0;
+    padding: 0;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(128, 128, 128, 0.4);
+    color: transparent;
+  }
+
+  .titlebar-button-container.mod-right svg {
+    width: 75%;
+    height: 75%;
+  }
+
+  .titlebar-button-container.mod-right:hover .titlebar-button {
+    color: rgba(0, 0, 0, 0.65);
+  }
+
+  .titlebar-button-container.mod-right .titlebar-button:active {
+    filter: brightness(0.8);
+  }
+
+  .titlebar-button-container.mod-right .mod-close {
+    order: -1;
+  }
+
+  &.is-focused .mod-right .titlebar-button.mod-close,
+  .mod-right:hover .titlebar-button.mod-close {
+    background: #ff5f57;
+  }
+
+  &.is-focused .mod-right .titlebar-button.mod-minimize,
+  .mod-right:hover .titlebar-button.mod-minimize {
+    background: #febc2e;
+  }
+
+  &.is-focused .mod-right .titlebar-button.mod-maximize,
+  .mod-right:hover .titlebar-button.mod-maximize {
+    background: #28c840;
+  }
+}
