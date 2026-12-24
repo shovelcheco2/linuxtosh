@@ -221,7 +221,7 @@ def test_windows_remember_radius(engine, gtk_css):
     engine.apply("janelas", windows(26))
     assert window_radius() == 26
     assert engine.restore().complete
-    assert window_radius() == 20
+    assert window_radius() == 16
     open(gtk_css, "w").close()
 
 

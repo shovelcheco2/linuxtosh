@@ -1,6 +1,6 @@
 /* O Firefox só deixa este arquivo vencer o tema dele com !important. */
 :root {
-  --window-radius: 20px;
+  --window-radius: 16px;
   --compensation: 1;
 }
 

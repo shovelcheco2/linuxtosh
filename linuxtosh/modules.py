@@ -34,7 +34,7 @@ FIREFOX_CHOICE = re.compile(rb"^\s*user_pref\(\s*[\"']%b[\"']\s*,\s*(true|false)
 FLATPAK_THEME = "xdg-config/gtk-4.0"
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
-RADII = (20, 26, 10)
+RADII = (16, 26, 10)
 RADIUS = re.compile(rb"(--window-radius: )(\d+)(px)")
 
 # As cores de destaque do macOS, com o nome no GNOME e no tema Yaru.
@@ -333,7 +333,7 @@ MODULES: dict[str, Callable[[], Changes]] = {
 }
 
 # Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
-PRESETS = {"Golden Gate": 20, "Tahoe": 26, "Clássico": 10}
+PRESETS = {"Golden Gate": 16, "Tahoe": 26, "Clássico": 10}
 PRESET = {"destaque": "azul", "pastas": "claro", "estilo": "padrao"}
 
 NOTICES = {

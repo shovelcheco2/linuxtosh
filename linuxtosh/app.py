@@ -37,7 +37,7 @@ TITLES = {
 }
 WITH_OPTIONS = {"janelas", "cor", "icones", "barra", "dock"}
 CUSTOM = "Personalizado"
-RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
+RADIUS_NAMES = {16: "Golden Gate (16 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
 STYLE_NAMES = {"padrao": "Padrão", "tingido": "Tingido"}
 SPEED_NAMES = {"lenta": "Lenta", "normal": "Normal", "rapida": "Rápida"}

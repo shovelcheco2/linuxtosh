@@ -27,7 +27,7 @@ Ubuntu 26.04 com GNOME 50 em Wayland.
 python3 -m linuxtosh             # abre a janela
 python3 -m linuxtosh previa cor icones seta janelas firefox botoes fonte dock barra    # mostra o que mudaria
 python3 -m linuxtosh aplicar cor icones seta janelas firefox botoes fonte dock barra
-python3 -m linuxtosh aplicar janelas --canto 10    # 20 (padrão), 26 ou 10
+python3 -m linuxtosh aplicar janelas --canto 10    # 16 (padrão), 26 ou 10
 python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro --estilo padrao
 python3 -m linuxtosh aplicar dock --tamanho 44 --aumento minimo --velocidade normal
 python3 -m linuxtosh aplicar barra dock --vidro quase    # solido, quase (padrão) ou translucido
