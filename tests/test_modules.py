@@ -406,7 +406,8 @@ def test_browsers_are_found_in_every_package(browser, tmp_path):
             theme_key(browser), theme_key(flatpak), theme_key(flatpak, "Profile 1"), theme_key(snap),
             theme_key(launcher), theme_key(loose)}
         assert [target.path for target in changes if isinstance(target, File)] == [
-            os.path.join(home, "snap/chromium/current/.config/gtk-4.0", name) for name in ("linuxtosh.css", "gtk.css")]
+            os.path.join(home, "snap/chromium/current/.config", folder, name)
+            for folder in ("gtk-4.0", "gtk-3.0") for name in ("linuxtosh.css", "gtk.css")]
     finally:
         for folder in (os.path.join(home, ".var"), os.path.join(home, "snap"), os.path.join(data, "apps"),
                        os.path.join(data, "applications"), os.path.join(os.environ["XDG_CONFIG_HOME"], "vivaldi")):

@@ -186,11 +186,13 @@ def _flatpak_theme() -> Changes:
     return {target: File.content(rules.to_data()[0].encode(), current["modo"])}
 
 
+def _gtk_themes(config: str, radius: int | None) -> Changes:
+    return {**_themed(os.path.join(config, "gtk-4.0"), "gtk.css", "janelas.css", radius),
+            **_themed(os.path.join(config, "gtk-3.0"), "gtk.css", "janelas-gtk3.css", radius)}
+
+
 def windows(radius: int | None = None) -> Changes:
-    folder = os.path.dirname(_theme_file().path)
-    gtk3 = os.path.join(GLib.get_user_config_dir(), "gtk-3.0")
-    return {**_themed(folder, "gtk.css", "janelas.css", radius),
-            **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius), **_flatpak_theme()}
+    return {**_gtk_themes(GLib.get_user_config_dir(), radius), **_flatpak_theme()}
 
 
 def firefox_profiles() -> list[str]:
@@ -275,7 +277,7 @@ def browsers() -> Changes:
         if folder.startswith(snaps):
             # Dentro do snap o GTK lê a configuração desta pasta, não a do usuário.
             snap = folder.removeprefix(snaps).split(os.sep)[0]
-            changes |= _themed(os.path.join(snaps, snap, "current", ".config", "gtk-4.0"), "gtk.css", "janelas.css", None)
+            changes |= _gtk_themes(os.path.join(snaps, snap, "current", ".config"), None)
     if not changes:
         raise TargetError("todos os perfis usam um tema próprio. Volte ao tema padrão no navegador antes de aplicar")
     return changes
@@ -374,8 +376,8 @@ NOTICES = {
     "icones": "O estilo tingido só funciona com a barra superior ligada. "
               "Na primeira vez, baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
               "Para personalizar pastas pelo botão direito, feche e abra o Arquivos.",
-    "navegadores": "Feche os navegadores e os apps web antes de aplicar. Os botões vêm do módulo Janelas, que precisa "
-                   "estar ligado. Perfis com tema ou cor própria ficam como estão. Vivaldi e Opera não são compatíveis.",
+    "navegadores": "Só dá para aplicar ou desfazer com os navegadores e os apps web fechados. Os botões vêm do módulo "
+                   "Janelas, que precisa estar ligado. Perfis com tema ou cor própria ficam como estão.",
     "seta": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
             "A seta nova aparece quando o ponteiro passa de uma janela para outra.",
 }
