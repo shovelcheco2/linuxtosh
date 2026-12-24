@@ -26,7 +26,7 @@ APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
 
 TITLES = {
-    "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK 4"),
+    "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK"),
     "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
     "editores": ("VS Code e Obsidian", "Barra de título do sistema, com os botões das janelas"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),

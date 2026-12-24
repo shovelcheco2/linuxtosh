@@ -1,0 +1,78 @@
+/* O GTK 3 não arredonda o conteúdo: canto embaixo apareceria coberto por ele. */
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-left):not(.tiled-right):not(.tiled-bottom):not(.solid-csd):not(.popup) > decoration,
+window.csd:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-left):not(.tiled-right):not(.tiled-bottom):not(.solid-csd):not(.popup) > .titlebar {
+  border-radius: @RAIO@px @RAIO@px 0 0;
+}
+
+headerbar button.titlebutton.close,
+headerbar button.titlebutton.minimize,
+headerbar button.titlebutton.maximize,
+.titlebar button.titlebutton.close,
+.titlebar button.titlebutton.minimize,
+.titlebar button.titlebutton.maximize {
+  min-width: 12px;
+  min-height: 12px;
+  margin: 0 1px;
+  padding: 0;
+  border-width: 0;
+  border-radius: 100%;
+  background-image: none;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  text-shadow: none;
+  -gtk-icon-shadow: none;
+  color: transparent;
+}
+
+/* A imagem tem 16 px fixos; a margem negativa devolve o círculo aos 12 px e a escala reduz o desenho. */
+headerbar button.titlebutton.close image,
+headerbar button.titlebutton.minimize image,
+headerbar button.titlebutton.maximize image,
+.titlebar button.titlebutton.close image,
+.titlebar button.titlebutton.minimize image,
+.titlebar button.titlebutton.maximize image {
+  margin: -2px;
+  padding: 0;
+  -gtk-icon-transform: scale(0.5);
+}
+
+headerbar button.titlebutton.close,
+.titlebar button.titlebutton.close { background-color: #ff5f57; }
+headerbar button.titlebutton.minimize,
+.titlebar button.titlebutton.minimize { background-color: #febc2e; }
+headerbar button.titlebutton.maximize,
+.titlebar button.titlebutton.maximize { background-color: #28c840; }
+
+headerbar button.titlebutton.close:backdrop:not(:hover),
+headerbar button.titlebutton.minimize:backdrop:not(:hover),
+headerbar button.titlebutton.maximize:backdrop:not(:hover),
+.titlebar button.titlebutton.close:backdrop:not(:hover),
+.titlebar button.titlebutton.minimize:backdrop:not(:hover),
+.titlebar button.titlebutton.maximize:backdrop:not(:hover) {
+  background-color: rgba(128, 128, 128, 0.4);
+}
+
+/* No GTK 3 a caixa dos botões não recebe :hover; o símbolo aparece só no botão apontado. */
+headerbar button.titlebutton.close:hover,
+headerbar button.titlebutton.minimize:hover,
+headerbar button.titlebutton.maximize:hover,
+.titlebar button.titlebutton.close:hover,
+.titlebar button.titlebutton.minimize:hover,
+.titlebar button.titlebutton.maximize:hover {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+headerbar button.titlebutton.close:active,
+headerbar button.titlebutton.minimize:active,
+headerbar button.titlebutton.maximize:active,
+.titlebar button.titlebutton.close:active,
+.titlebar button.titlebutton.minimize:active,
+.titlebar button.titlebutton.maximize:active {
+  -gtk-icon-effect: none;
+  background-image: image(rgba(0, 0, 0, 0.2));
+}
+
+/* Deixa o centro do primeiro botão a 20 px da borda, como nos apps GTK 4. */
+headerbar > box.left,
+.titlebar > box.left { margin-left: 7px; }
+headerbar > box.right,
+.titlebar > box.right { margin-right: 7px; }
