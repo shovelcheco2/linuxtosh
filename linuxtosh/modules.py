@@ -75,6 +75,7 @@ def dock() -> Changes:
         Setting(DOCK, "dash-max-icon-size"): "44",
         Setting(DOCK, "transparency-mode"): "'FIXED'",
         Setting(DOCK, "background-opacity"): "0.85",
+        Setting(DOCK, "click-action"): "'minimize'",
     }
 
 

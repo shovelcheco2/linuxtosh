@@ -44,6 +44,10 @@ LABELS = {
     "show-trash": "Lixeira no dock",
     "running-indicator-style": "Indicador de app aberto",
     "custom-theme-shrink": "Dock compacto",
+    "dash-max-icon-size": "Tamanho dos ícones do dock",
+    "transparency-mode": "Tipo de transparência do dock",
+    "background-opacity": "Opacidade do dock",
+    "click-action": "Clique no ícone do dock",
 }
 
 
