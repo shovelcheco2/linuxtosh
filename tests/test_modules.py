@@ -4,9 +4,10 @@ import subprocess
 
 import pytest
 
+from linuxtosh.cli import main
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
-from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _dock_options, dock, folder_choice, font, icons,
-                               magnify_choice, window_radius, windows)
+from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _dock_options, dock, dock_size, folder_choice, font,
+                               icons, magnify_choice, window_radius, windows)
 
 
 @pytest.fixture(autouse=True)
@@ -161,3 +162,11 @@ def test_magnify_is_remembered_and_broken_file_is_ignored(engine):
     assert magnify_choice() == "minimo"
     assert engine.restore(overwrite=lambda _target: True).complete
     assert not os.path.exists(options.path)
+
+
+def test_dock_size_is_kept_when_only_the_magnify_changes(engine):
+    if DOCK not in subprocess.check_output(["gsettings", "list-schemas"], text=True):
+        pytest.skip("sem o dock do Ubuntu")
+    assert main(["linuxtosh", "aplicar", "dock", "--tamanho", "32"]) == 0
+    assert main(["linuxtosh", "aplicar", "dock", "--aumento", "grande"]) == 0
+    assert (dock_size(), magnify_choice()) == (32, "grande")

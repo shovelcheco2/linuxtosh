@@ -6,8 +6,8 @@ from functools import partial
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
-from linuxtosh.modules import (ACCENTS, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, Changes, accent, accent_choice, dock,
-                               icons, windows)
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, Changes,
+                               accent, accent_choice, dock, dock_size, icons, windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -83,11 +83,14 @@ def main(argv: list[str]) -> int:
         command.add_argument("--destaque", choices=ACCENTS, help="cor de destaque; sem isto, mantém a atual")
         command.add_argument("--pastas", choices=FOLDERS, help="cor das pastas; sem isto, mantém a atual")
         command.add_argument("--aumento", choices=MAGNIFY, help="aumento dos ícones do dock ao passar o mouse")
+        command.add_argument("--tamanho", type=int, choices=DOCK_SIZES, metavar=f"{DOCK_SIZES[0]}-{DOCK_SIZES[-1]}",
+                             help="tamanho dos ícones do dock, em px; sem isto, mantém o atual")
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
     options = parser.parse_args(argv[1:])
-    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones"), ("aumento", "dock")):
+    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones"), ("aumento", "dock"),
+                           ("tamanho", "dock")):
         if getattr(options, option, None) and module not in options.modules:
             parser.error(f"--{option} só vale com o módulo {module}")
 
@@ -102,12 +105,13 @@ def main(argv: list[str]) -> int:
         modules["janelas"] = partial(windows, options.canto)
     if "icones" in modules:
         modules["icones"] = partial(icons, options.pastas)
-    if "dock" in modules:
-        modules["dock"] = partial(dock, options.aumento)
     try:
+        applied = {entry.module for entry in engine.registry.load().values()}
         if "cor" in modules:
-            applied = any(entry.module == "cor" for entry in engine.registry.load().values())
-            modules["cor"] = partial(accent, options.destaque or (accent_choice() if applied else "azul"))
+            modules["cor"] = partial(accent, options.destaque or (accent_choice() if "cor" in applied else "azul"))
+        if "dock" in modules:
+            size = options.tamanho or (dock_size() if "dock" in applied else DOCK_SIZE)
+            modules["dock"] = partial(dock, options.aumento, size)
         if options.command == "estado":
             return show_status(engine)
         if options.command == "previa":

@@ -42,6 +42,9 @@ FOLDERS = {
 }
 
 # Em por cento do tamanho do ícone sob o ponteiro.
+DOCK_SIZE = 44
+# Os mesmos limites das Configurações do Ubuntu.
+DOCK_SIZES = range(16, 65)
 MAGNIFY = {"desligado": 0, "minimo": 10, "leve": 20, "medio": 35, "grande": 50}
 
 Changes = dict[Target, State]
@@ -81,7 +84,11 @@ def magnify_choice() -> str:
     return next((name for name, value in MAGNIFY.items() if value == percent), "minimo")
 
 
-def dock(magnify: str | None = None) -> Changes:
+def dock_size() -> int:
+    return int(Setting(DOCK, "dash-max-icon-size").read() or DOCK_SIZE)
+
+
+def dock(magnify: str | None = None, size: int = DOCK_SIZE) -> Changes:
     options = json.dumps({"aumento": MAGNIFY[magnify or magnify_choice()]}) + "\n"
     return {
         _dock_options(): File.content(options.encode()),
@@ -91,7 +98,7 @@ def dock(magnify: str | None = None) -> Changes:
         Setting(DOCK, "show-trash"): "true",
         Setting(DOCK, "running-indicator-style"): "'DOT'",
         Setting(DOCK, "custom-theme-shrink"): "true",
-        Setting(DOCK, "dash-max-icon-size"): "44",
+        Setting(DOCK, "dash-max-icon-size"): str(size),
         Setting(DOCK, "transparency-mode"): "'FIXED'",
         Setting(DOCK, "background-opacity"): "0.85",
         Setting(DOCK, "click-action"): "'minimize'",
