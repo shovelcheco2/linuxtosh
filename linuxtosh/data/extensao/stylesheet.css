@@ -8,6 +8,23 @@
   background-color: transparent;
 }
 
+.linuxtosh-sair-telacheia {
+  width: 12px;
+  height: 12px;
+  margin: 0 2px 0 14px;
+  border-radius: 99px;
+  background-color: #28c840;
+  color: rgba(0, 0, 0, 0.65);
+}
+
+.linuxtosh-sair-telacheia:focus {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+#panel.linuxtosh.linuxtosh-telacheia {
+  background-color: rgb(30, 30, 34);
+}
+
 #panel.linuxtosh .panel-button {
   border-radius: 99px;
   -natural-hpadding: 9px;

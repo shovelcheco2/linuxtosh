@@ -359,7 +359,8 @@ def bar(glass: str | None = None) -> Changes:
     folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
     changes: Changes = {}
     for name in ("extension.js", "aumento.js", "central.js", "dock.js", "icones.js", "indicadores.js", "menus.js",
-                 "programas.js", "central-symbolic.svg", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "vidro.js"):
+                 "programas.js", "central-symbolic.svg", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "telacheia.js",
+                 "vidro.js"):
         with open(os.path.join(source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
     options = json.dumps({"vidro": glass or glass_choice()}) + "\n"

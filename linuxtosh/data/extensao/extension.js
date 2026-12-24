@@ -20,6 +20,7 @@ import {IconKeeper, UniformIcons} from './icones.js';
 import {Indicators} from './indicadores.js';
 import {ProgramMenus} from './menus.js';
 import {Programs} from './programas.js';
+import {FullscreenPanel} from './telacheia.js';
 import {Glass} from './vidro.js';
 
 const UBUNTU_ICON = '/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg';
@@ -107,6 +108,7 @@ export default class LinuxtoshExtension extends Extension {
         this._magnifier = new DockMagnifier();
         this._programs = new Programs();
         this._glass = new Glass(this.dir);
+        this._fullscreen = new FullscreenPanel();
 
         this._clock = dateMenu.container;
         this._activities = activities.container;
@@ -152,6 +154,8 @@ export default class LinuxtoshExtension extends Extension {
         const {panel} = Main;
         Main.sessionMode.disconnectObject(this);
         panel._rightBox.disconnectObject(this);
+        this._fullscreen.destroy();
+        this._fullscreen = null;
         this._indicators.destroy();
         this._indicators = null;
         this._central.destroy();
