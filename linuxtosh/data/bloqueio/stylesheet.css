@@ -1,0 +1,84 @@
+.unlock-dialog-clock {
+  spacing: 0;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.2);
+}
+
+.unlock-dialog-clock .unlock-dialog-clock-date {
+  font-size: 20px;
+  font-weight: 600 !important;
+}
+
+.unlock-dialog-clock .unlock-dialog-clock-time {
+  font-weight: 600;
+}
+
+.unlock-dialog .user-widget.vertical {
+  spacing: 8px;
+}
+
+.unlock-dialog .user-widget.vertical .user-icon {
+  icon-size: 40px;
+  background-color: rgba(190, 190, 190, 0.45);
+}
+
+.unlock-dialog .user-widget.vertical .user-icon StIcon {
+  icon-size: 22px;
+  padding: 9px;
+}
+
+.unlock-dialog .user-widget.vertical .user-widget-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.unlock-dialog .login-dialog-prompt-layout {
+  spacing: 4px;
+  width: 320px;
+}
+
+/* A largura fixa com esta margem mantém o campo do mesmo tamanho quando aparece um aviso. */
+.unlock-dialog .login-dialog-button-box {
+  padding: 0 36px;
+}
+
+.linuxtosh-lock-rest {
+  spacing: 4px;
+}
+
+.linuxtosh-lock-hint {
+  height: 56px;
+  padding-top: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.75);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+
+.unlock-dialog .login-dialog-prompt-entry {
+  height: 24px;
+  min-height: 0;
+  padding: 0 8px 0 15px;
+  border-radius: 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: white;
+  background-color: rgba(150, 150, 150, 0.6);
+}
+
+.unlock-dialog .login-dialog-prompt-entry:focus {
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.unlock-dialog .login-dialog-prompt-entry StLabel.hint-text {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.unlock-dialog .login-dialog-message {
+  min-height: 18px;
+  font-size: 11px;
+  color: white;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}

@@ -39,6 +39,7 @@ python3 -m linuxtosh aplicar janelas --canto 10    # 16 (padrão), 26 ou 10
 python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro --estilo padrao
 python3 -m linuxtosh aplicar dock --tamanho 44 --aumento minimo --velocidade normal
 python3 -m linuxtosh aplicar barra dock --vidro quase    # solido, quase (padrão) ou translucido
+python3 -m linuxtosh aplicar bloqueio    # relógio no alto e senha embaixo na tela de bloqueio
 python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
 python3 -m linuxtosh restaurar   # desfaz as alterações e guarda as opções em uso
 python3 -m linuxtosh reaplicar   # volta ao que estava antes de restaurar

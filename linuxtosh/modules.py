@@ -31,6 +31,7 @@ DATA = os.path.join(os.path.dirname(__file__), "data")
 FONT_SOURCE = os.path.join(DATA, "fontes")
 
 EXTENSION = "linuxtosh@shovelcheco2.github.io"
+LOCK_EXTENSION = "linuxtosh-bloqueio@shovelcheco2.github.io"
 THEME_IMPORT = b'@import url("linuxtosh.css");\n'
 FIREFOX_CSS = "toolkit.legacyUserProfileCustomizations.stylesheets"
 FIREFOX_CHOICE = re.compile(rb"^\s*user_pref\(\s*[\"']%b[\"']\s*,\s*(true|false)\s*\)"
@@ -365,15 +366,20 @@ def browsers() -> Changes:
     return changes
 
 
-def bar(glass: str | None = None) -> Changes:
-    source = os.path.join(DATA, "extensao")
-    folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
+def _extension(uuid: str, source: str, names: tuple[str, ...]) -> Changes:
+    folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", uuid)
     changes: Changes = {}
-    for name in ("extension.js", "aumento.js", "central.js", "dock.js", "icones.js", "indicadores.js", "menus.js",
-                 "programas.js", "central-symbolic.svg", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "telacheia.js",
-                 "vidro.js"):
-        with open(os.path.join(source, name), "rb") as file:
+    for name in names:
+        with open(os.path.join(DATA, source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
+    return changes
+
+
+def bar(glass: str | None = None) -> Changes:
+    changes = _extension(EXTENSION, "extensao", (
+        "extension.js", "aumento.js", "central.js", "dock.js", "icones.js", "indicadores.js", "menus.js",
+        "programas.js", "central-symbolic.svg", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "telacheia.js",
+        "vidro.js"))
     options = json.dumps({"vidro": glass or glass_choice()}) + "\n"
     changes[_options("vidro.json")] = File.content(options.encode())
     # Em tela cheia a barra some, e sem atalho não haveria como voltar. Quem já tem o seu fica com ele.
@@ -382,6 +388,11 @@ def bar(glass: str | None = None) -> Changes:
     changes[fullscreen] = "['<Control><Super>f']" if current in ("@as []", "[]", "['']", None) else current
     changes[ShellExtension(EXTENSION)] = "ligada"
     return changes
+
+
+def lock() -> Changes:
+    return {**_extension(LOCK_EXTENSION, "bloqueio", ("extension.js", "metadata.json", "stylesheet.css")),
+            ShellExtension(LOCK_EXTENSION): "ligada"}
 
 
 def _dark() -> bool:
@@ -449,7 +460,7 @@ def pointer() -> Changes:
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
     "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox, "navegadores": browsers,
-    "editores": editors,
+    "editores": editors, "bloqueio": lock,
 }
 
 
@@ -506,6 +517,7 @@ NOTICES = {
                 "só vale no Linux. No VS Code, as cores vêm do módulo Janelas, os menus ficam no botão de três linhas e a "
                 "busca do topo some (Ctrl+P continua).",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo. Com ela na tela, o vidro muda na hora.",
+    "bloqueio": "Vale depois de sair da sessão e entrar de novo. A tela de login, ao ligar o computador, não muda.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "O estilo tingido só funciona com a barra superior ligada. "
               "Na primeira vez, baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "

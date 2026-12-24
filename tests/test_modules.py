@@ -1,4 +1,5 @@
 import ast
+import json
 import os
 import re
 import shutil
@@ -19,7 +20,7 @@ from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, JsonKey, Setting, ShellExtension, TargetError
 from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, browsers, dock,
                                dock_size, firefox, gecko_profiles, folder_choice, font, glass_choice, icons,
-                               magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
+                               magnify_choice, pointer, speed_choice, style_choice, window_radius, windows, lock)
 
 
 @pytest.fixture(autouse=True)
@@ -401,10 +402,19 @@ def test_glass_is_remembered_and_reaches_the_dock(engine):
     assert not os.path.exists(options.path)
 
 
-def test_every_extension_script_is_installed():
-    source = os.path.join(os.path.dirname(linuxtosh.modules.__file__), "data", "extensao")
-    installed = {os.path.basename(target.path) for target in bar() if isinstance(target, File)}
+@pytest.mark.parametrize("folder, module", [("extensao", bar), ("bloqueio", lock)])
+def test_every_extension_script_is_installed(folder, module):
+    source = os.path.join(os.path.dirname(linuxtosh.modules.__file__), "data", folder)
+    installed = {os.path.basename(target.path) for target in module() if isinstance(target, File)}
     assert set(os.listdir(source)) <= installed
+
+
+def test_lock_extension_only_runs_while_locked():
+    path = os.path.join(os.path.dirname(linuxtosh.modules.__file__), "data", "bloqueio", "metadata.json")
+    with open(path, encoding="utf-8") as file:
+        metadata = json.load(file)
+    assert metadata["session-modes"] == ["unlock-dialog"]
+    assert ShellExtension(metadata["uuid"]) in lock()
 
 
 def test_dock_size_is_kept_when_only_the_magnify_changes():

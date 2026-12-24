@@ -16,7 +16,7 @@ from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprin
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem,
                                     ShellExtension, Target, TargetError)
-from linuxtosh.modules import (ACCENTS, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
+from linuxtosh.modules import (ACCENTS, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, LOCK_EXTENSION, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
                                firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, restore,
                                restored_modules, speed_choice, style_choice, window_radius, windows)
@@ -38,9 +38,12 @@ TITLES = {
     "fonte": ("Fonte Inter", "Na interface, nos documentos e nos títulos"),
     "barra": ("Barra superior", "Com menu do sistema e relógio à direita"),
     "dock": ("Dock", "Embaixo, centralizado e com a lixeira"),
+    "bloqueio": ("Tela de bloqueio", "Relógio no alto e senha embaixo, como no macOS"),
 }
 # Cada grupo vai do módulo indicado até o próximo desta lista, na ordem de TITLES.
-GROUPS = {"janelas": "Janelas e apps", "cor": "Cores, ícones e fonte", "barra": "Barra e dock"}
+GROUPS = {"janelas": "Janelas e apps", "cor": "Cores, ícones e fonte", "barra": "Barra, dock e bloqueio"}
+# Mexe na tela da senha: só liga por escolha direta, não junto com um estilo pronto.
+OPTIONAL = "bloqueio"
 WITH_OPTIONS = {"janelas", "cor", "icones", "barra", "dock"}
 CUSTOM = "Personalizado"
 # Proporções dos Ajustes do Sistema do macOS.
@@ -90,7 +93,7 @@ def label(target: Target) -> str:
     if isinstance(target, File):
         return target.path.replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, ShellExtension):
-        return "Extensão da barra"
+        return "Extensão da tela de bloqueio" if target.uuid == LOCK_EXTENSION else "Extensão da barra"
     if isinstance(target, CursorTheme):
         return "Cursores MacTahoe"
     if isinstance(target, IconTheme):
@@ -155,7 +158,7 @@ class Window(Adw.ApplicationWindow):
         self.loading = False
 
         self.switches: dict[str, Adw.SwitchRow | ModuleRow] = {}
-        self.preset = Adw.ComboRow(title="Estilo pronto", subtitle="Liga tudo e escolhe cores e cantos",
+        self.preset = Adw.ComboRow(title="Estilo pronto", subtitle="Liga tudo, menos a tela de bloqueio",
                                    model=Gtk.StringList.new([CUSTOM, *PRESETS]))
         self.preset.connect("notify::selected", self._on_preset)
         ready = Adw.PreferencesGroup(description="Nada muda antes de você revisar e confirmar.")
@@ -294,7 +297,8 @@ class Window(Adw.ApplicationWindow):
                 list(FOLDERS)[self.folders.get_selected()], ICON_STYLES[self.style.get_selected()])
 
     def _show_preset(self) -> None:
-        complete = all(row.get_active() for row in self.switches.values() if row.get_visible())
+        complete = all(row.get_active() for module, row in self.switches.items()
+                       if row.get_visible() and module != OPTIONAL)
         looks = [(radius, *PRESET.values()) for radius in PRESETS.values()]
         self.loading = True
         self.preset.set_selected(looks.index(self._look()) + 1 if complete and self._look() in looks else 0)
@@ -310,8 +314,9 @@ class Window(Adw.ApplicationWindow):
     def _fill(self, preset: str) -> None:
         # O vidro, o tamanho e a animação do dock são gosto de cada um: o estilo não mexe neles.
         self.loading = True
-        for row in self.switches.values():
-            row.set_active(row.get_visible())
+        for module, row in self.switches.items():
+            if module != OPTIONAL:
+                row.set_active(row.get_visible())
         self.radius.set_selected(RADII.index(PRESETS[preset]))
         self.accent.set_selected(list(ACCENTS).index(PRESET["destaque"]))
         self.folders.set_selected(list(FOLDERS).index(PRESET["pastas"]))

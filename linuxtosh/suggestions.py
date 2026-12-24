@@ -53,7 +53,7 @@ def suggest(machine: Machine) -> Suggestions:
         result.dock_size = SMALL_DOCK
         tweaks.append(("Ícones menores no dock", "A tela é baixa: sobra mais espaço para as janelas"))
 
-    style = ("Liga tudo, com as cores e os cantos do macOS mais novo" if tweaks
+    style = ("Liga tudo, menos a tela de bloqueio, com as cores e os cantos do macOS mais novo" if tweaks
              else "Este computador dá conta do visual completo")
     result.reasons = [(f"Estilo {result.preset}", style), *tweaks]
     if not machine.firefox:

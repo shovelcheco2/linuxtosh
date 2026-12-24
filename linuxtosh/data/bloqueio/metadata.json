@@ -1,0 +1,9 @@
+{
+  "uuid": "linuxtosh-bloqueio@shovelcheco2.github.io",
+  "name": "Linuxtosh: tela de bloqueio",
+  "description": "Relógio no alto e senha embaixo na tela de bloqueio. Só funciona com a tela bloqueada, para mudar a aparência; não lê nem altera a senha.",
+  "url": "https://github.com/shovelcheco2/linuxtosh",
+  "session-modes": ["unlock-dialog"],
+  "shell-version": ["50"],
+  "version": 1
+}
