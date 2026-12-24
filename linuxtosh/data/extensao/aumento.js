@@ -52,9 +52,13 @@ class DockWave {
 
     _read() {
         const {dash} = this._dock;
-        const children = [dash._showAppsIcon, ...dash._box.get_children()].filter(item => item?.visible);
+        // Recém-criado, o item ainda não tem posição e estragaria a conta de todos.
+        const children = [dash._showAppsIcon, ...dash._box.get_children()].filter(
+            item => item?.visible && !Number.isNaN(item.get_transformed_position()[0]));
         return children.map(item => {
-            const texture = (item.child?.icon ?? item.icon)?.icon ?? null;
+            const icon = (item.child?.icon ?? item.icon)?.icon;
+            // Ao entrar ou sair da dock o ícone passa pelo tamanho zero, e a conta divide pela largura.
+            const texture = icon?.width > 0 && icon.get_transformed_size()[0] > 0 ? icon : null;
             const badge = item.child?._iconContainer?.get_children().find(
                 actor => actor.child?.has_style_class_name?.('notification-badge'))?.child ?? null;
             return {item, texture, badge, app: item.child?.app ?? null};
@@ -76,8 +80,14 @@ class DockWave {
         const {scale_factor: scale} = St.ThemeContext.get_for_stage(global.stage);
         this._entries = entries;
         for (const entry of entries) {
+            entry.item.connectObject('destroy', () => {
+                this._entries = this._entries.filter(other => other !== entry);
+            }, this._layer);
             if (!entry.texture)
                 continue;
+            entry.texture.connectObject('destroy', () => {
+                entry.texture = undefined;
+            }, this._layer);
             // Desenhada já no tamanho maior, para não borrar ao crescer.
             const size = Math.round(entry.texture.width / scale * (1 + this._owner.amount));
             entry.copy = entry.app
