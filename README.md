@@ -25,9 +25,10 @@ Ubuntu 26.04 com GNOME 50 em Wayland.
 
 ```bash
 python3 -m linuxtosh             # abre a janela
-python3 -m linuxtosh previa botoes fonte dock janelas    # mostra o que mudaria
-python3 -m linuxtosh aplicar botoes fonte dock janelas
+python3 -m linuxtosh previa cor icones janelas botoes fonte dock barra    # mostra o que mudaria
+python3 -m linuxtosh aplicar cor icones janelas botoes fonte dock barra
 python3 -m linuxtosh aplicar janelas --canto 10    # 20 (padrão), 26 ou 10
+python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro
 python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
 python3 -m linuxtosh restaurar   # desfaz as alterações
 python3 -m pytest tests
@@ -38,6 +39,8 @@ Os testes usam um dconf e uma pasta pessoal temporários, sem tocar nas configur
 ## Créditos
 
 Desenvolvido com auxílio de ferramentas de IA.
+
+Ícones [MacTahoe](https://github.com/vinceliuice/MacTahoe-icon-theme), de vinceliuice, sob a GPL-3.0; são baixados do projeto original ao aplicar.
 
 Fonte [Inter](https://github.com/rsms/inter) 4.1, de The Inter Project Authors, sob a [SIL Open Font License 1.1](linuxtosh/data/fontes/OFL.txt).
 

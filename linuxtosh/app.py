@@ -1,3 +1,5 @@
+import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
@@ -10,14 +12,17 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import File, ShellExtension, Target, TargetError
-from linuxtosh.modules import MODULES, NOTICES, RADII, window_radius, windows
+from linuxtosh.core.targets import File, IconTheme, ShellExtension, Target, TargetError
+from linuxtosh.modules import (ACCENTS, FOLDERS, MODULES, NOTICES, RADII, accent, accent_choice, folder_choice, icons,
+                               window_radius, windows)
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
 
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK 4"),
+    "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
+    "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "barra": ("Barra superior", "Translúcida, com menu do sistema e relógio à direita"),
     "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
     "fonte": ("Fonte Inter", "Na interface, nos documentos e nos títulos"),
@@ -26,6 +31,9 @@ TITLES = {
 RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 
 LABELS = {
+    "accent-color": "Cor de destaque",
+    "gtk-theme": "Tema dos apps GTK 3",
+    "icon-theme": "Tema de ícones",
     "button-layout": "Posição dos botões",
     "font-name": "Fonte da interface",
     "document-font-name": "Fonte dos documentos",
@@ -44,6 +52,8 @@ def label(target: Target) -> str:
         return target.path.replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, ShellExtension):
         return "Extensão da barra"
+    if isinstance(target, IconTheme):
+        return "Ícones MacTahoe"
     return LABELS.get(target.key, str(target))
 
 
@@ -69,11 +79,11 @@ class Window(Adw.ApplicationWindow):
             self.switches[module] = row
             looks.add(row)
             if module == "janelas":
-                self.radius = Adw.ComboRow(title="Canto das janelas",
-                                           model=Gtk.StringList.new([RADIUS_NAMES[radius] for radius in RADII]))
-                self.radius.connect("notify::selected", self._on_changed)
-                row.bind_property("active", self.radius, "sensitive", GObject.BindingFlags.SYNC_CREATE)
-                looks.add(self.radius)
+                self.radius = self._choice(looks, row, "Canto das janelas", [RADIUS_NAMES[radius] for radius in RADII])
+            elif module == "cor":
+                self.accent = self._choice(looks, row, "Cor", [name.capitalize() for name in ACCENTS])
+            elif module == "icones":
+                self.folders = self._choice(looks, row, "Cor das pastas", [name.capitalize() for name in FOLDERS])
 
         self.undo = Adw.ButtonRow(title="Restaurar tudo ao original")
         self.undo.add_css_class("destructive-action")
@@ -81,20 +91,27 @@ class Window(Adw.ApplicationWindow):
         original = Adw.PreferencesGroup()
         original.add(self.undo)
 
-        page = Adw.PreferencesPage()
-        page.add(looks)
-        page.add(original)
+        self.page = Adw.PreferencesPage()
+        self.page.add(looks)
+        self.page.add(original)
 
         self.review = Gtk.Button(label="Revisar", tooltip_text="Ver o que vai mudar")
         self.review.add_css_class("suggested-action")
         self.review.connect("clicked", self._on_review)
         header = Adw.HeaderBar()
         header.pack_end(self.review)
-        view = Adw.ToolbarView(content=page)
+        view = Adw.ToolbarView(content=self.page)
         view.add_top_bar(header)
         self.toasts = Adw.ToastOverlay(child=view)
         self.set_content(self.toasts)
         self.reload()
+
+    def _choice(self, group: Adw.PreferencesGroup, switch: Adw.SwitchRow, title: str, names: list[str]) -> Adw.ComboRow:
+        row = Adw.ComboRow(title=title, model=Gtk.StringList.new(names))
+        row.connect("notify::selected", self._on_changed)
+        switch.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+        group.add(row)
+        return row
 
     def reload(self) -> None:
         self.loading = True
@@ -105,6 +122,8 @@ class Window(Adw.ApplicationWindow):
                             if fingerprint(target.read()) in entry.written}
             self.undo.set_sensitive(bool(entries))
             self.radius.set_selected(RADII.index(window_radius()))
+            self.accent.set_selected(list(ACCENTS).index(accent_choice() if "cor" in self.applied else "azul"))
+            self.folders.set_selected(list(FOLDERS).index(folder_choice()))
         except ERRORS as error:
             self._alert("Não foi possível ler o estado", str(error))
         for module, row in self.switches.items():
@@ -115,6 +134,10 @@ class Window(Adw.ApplicationWindow):
     def _source(self, module: str):
         if module == "janelas":
             return partial(windows, RADII[self.radius.get_selected()])
+        if module == "cor":
+            return partial(accent, list(ACCENTS)[self.accent.get_selected()])
+        if module == "icones":
+            return partial(icons, list(FOLDERS)[self.folders.get_selected()])
         return MODULES[module]
 
     def pending(self) -> list[Change]:
@@ -183,17 +206,45 @@ class Window(Adw.ApplicationWindow):
 
     def _on_confirm(self, _button: Gtk.Button, dialog: Adw.Dialog, changes: list[Change]) -> None:
         dialog.close()
+        # Lido aqui porque os controles só podem ser consultados na thread da interface.
+        sources = {change.module: self._source(change.module) for change in changes}
+
+        def work(problems: list[str], kept: dict[str, str]) -> None:
+            for change in changes:
+                try:
+                    if change.enable:
+                        self.engine.apply(change.module, sources[change.module]())
+                    else:
+                        kept |= self._restore(change.module, problems)
+                except ERRORS as error:
+                    problems.append(f"{TITLES[change.module][0]}: {error}")
+
+        self._run("Aplicando…", "Mudanças aplicadas", work)
+
+    def _run(self, message: str, success: str, work: Callable[[list[str], dict[str, str]], None]) -> None:
+        """Os ícones são baixados e levam segundos; em outra thread a janela continua respondendo."""
         problems: list[str] = []
         kept: dict[str, str] = {}
-        for change in changes:
+        toast = Adw.Toast(title=message, timeout=0)
+        self.toasts.add_toast(toast)
+        self.page.set_sensitive(False)
+        self.review.set_sensitive(False)
+
+        def finish() -> bool:
+            toast.dismiss()
+            self.page.set_sensitive(True)
+            self._finish(success, problems, kept)
+            return GLib.SOURCE_REMOVE
+
+        def run() -> None:
             try:
-                if change.enable:
-                    self.engine.apply(change.module, self._source(change.module)())
-                else:
-                    kept |= self._restore(change.module, problems)
-            except ERRORS as error:
-                problems.append(f"{TITLES[change.module][0]}: {error}")
-        self._finish("Mudanças aplicadas", problems, kept)
+                work(problems, kept)
+            except Exception as error:
+                problems.append(str(error))
+            finally:
+                GLib.idle_add(finish)
+
+        threading.Thread(target=run).start()
 
     def _restore(self, module: str | None, problems: list[str], force: bool = False) -> dict[str, str]:
         """Devolve os itens mantidos e o módulo de cada um."""
@@ -212,13 +263,8 @@ class Window(Adw.ApplicationWindow):
         dialog.present(self)
 
     def _restore_all(self) -> None:
-        problems: list[str] = []
-        kept: dict[str, str] = {}
-        try:
-            kept = self._restore(None, problems)
-        except ERRORS as error:
-            problems.append(str(error))
-        self._finish("Tudo voltou ao original", problems, kept)
+        self._run("Restaurando…", "Tudo voltou ao original",
+                  lambda problems, kept: kept.update(self._restore(None, problems)))
 
     def _finish(self, success: str, problems: list[str], kept: dict[str, str]) -> None:
         self.reload()
@@ -240,13 +286,11 @@ class Window(Adw.ApplicationWindow):
         dialog.present(self)
 
     def _force(self, modules: set[str]) -> None:
-        problems: list[str] = []
-        try:
+        def work(problems: list[str], _kept: dict[str, str]) -> None:
             for module in modules:
                 self._restore(module, problems, force=True)
-        except ERRORS as error:
-            problems.append(str(error))
-        self._finish("Itens restaurados", problems, {})
+
+        self._run("Restaurando…", "Itens restaurados", work)
 
     def _alert(self, heading: str, body: str) -> None:
         dialog = Adw.AlertDialog(heading=heading, body=body)

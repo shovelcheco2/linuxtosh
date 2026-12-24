@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -15,9 +16,9 @@ const STORES = ['snap-store_snap-store.desktop', 'org.gnome.Software.desktop'];
 
 const SystemButton = GObject.registerClass(
 class SystemButton extends PanelMenu.Button {
-    _init() {
+    _init(icon) {
         super._init(0, 'Sistema');
-        this.add_child(new St.Icon({icon_name: 'start-here-symbolic', style_class: 'system-status-icon'}));
+        this.add_child(new St.Icon({gicon: icon, style_class: 'system-status-icon'}));
 
         this._addApp('Sobre este computador', ['gnome-about-panel.desktop']);
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
@@ -111,7 +112,7 @@ export default class LinuxtoshExtension extends Extension {
         Main.sessionMode.connectObject('updated', () => this._arrange(), this);
         this._arrange();
 
-        this._system = new SystemButton();
+        this._system = new SystemButton(Gio.icon_new_for_string(`${this.path}/linuxtosh-symbolic.svg`));
         this._appName = new AppName();
         panel.addToStatusArea(`${this.uuid}-sistema`, this._system, 0, 'left');
         panel.addToStatusArea(`${this.uuid}-app`, this._appName, 1, 'left');

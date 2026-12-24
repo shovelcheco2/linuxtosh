@@ -10,7 +10,8 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
 from linuxtosh.core.engine import State
-from linuxtosh.core.targets import File, Setting, ShellExtension, Target, TargetError
+from linuxtosh.core.icons import COMMIT, NAME as ICONS
+from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, Target, TargetError
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -27,6 +28,17 @@ THEME_IMPORT = b'@import url("linuxtosh.css");\n'
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
 RADII = (20, 26, 10)
 RADIUS = re.compile(rb"(--window-radius: )(\d+)(px)")
+
+# As cores de destaque do macOS, com o nome no GNOME e no tema Yaru.
+ACCENTS = {
+    "azul": ("blue", "Yaru-blue"), "roxo": ("purple", "Yaru-purple"), "rosa": ("pink", "Yaru-magenta"),
+    "vermelho": ("red", "Yaru-red"), "laranja": ("orange", "Yaru"), "amarelo": ("yellow", "Yaru-yellow"),
+    "verde": ("green", "Yaru-olive"), "grafite": ("slate", "Yaru-sage"),
+}
+FOLDERS = {
+    "claro": "original", "azul": "#0a7aff", "roxo": "#aa5adc", "rosa": "#ff4f94", "vermelho": "#fe342c",
+    "laranja": "#ff8b1d", "amarelo": "#ffc61d", "verde": "#27d83d", "grafite": "#7c7c82",
+}
 
 Changes = dict[Target, State]
 
@@ -94,19 +106,57 @@ def bar() -> Changes:
     source = os.path.join(DATA, "extensao")
     folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
     changes: Changes = {}
-    for name in ("extension.js", "metadata.json", "stylesheet.css"):
+    for name in ("extension.js", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css"):
         with open(os.path.join(source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
     changes[ShellExtension(EXTENSION)] = "ligada"
     return changes
 
 
+def _dark() -> bool:
+    return Gio.Settings.new(INTERFACE).get_string("color-scheme") == "prefer-dark"
+
+
+def accent_choice() -> str:
+    current = Gio.Settings.new(INTERFACE).get_string("accent-color")
+    return next((name for name, (value, _) in ACCENTS.items() if value == current), "azul")
+
+
+def accent(choice: str = "azul") -> Changes:
+    value, theme = ACCENTS[choice]
+    changes: Changes = {Setting(INTERFACE, "accent-color"): f"'{value}'"}
+    current = Gio.Settings.new(INTERFACE).get_string("gtk-theme")
+    # Só os apps GTK 3 leem este; num tema escolhido pelo usuário não se mexe.
+    if current.startswith("Yaru") and os.path.isdir(f"/usr/share/themes/{theme}"):
+        changes[Setting(INTERFACE, "gtk-theme")] = f"'{theme}{'-dark' if _dark() else ''}'"
+    return changes
+
+
+def _icon_theme() -> IconTheme:
+    return IconTheme(os.path.join(GLib.get_user_data_dir(), "icons"))
+
+
+def folder_choice() -> str:
+    state = _icon_theme().read()
+    color = state.split()[1] if state else ""
+    return next((name for name, value in FOLDERS.items() if value == color), "claro")
+
+
+def icons(folders: str | None = None) -> Changes:
+    return {
+        _icon_theme(): f"{COMMIT[:7]} {FOLDERS[folders or folder_choice()]}",
+        Setting(INTERFACE, "icon-theme"): f"'{ICONS}{'-dark' if _dark() else '-light'}'",
+    }
+
+
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
+    "cor": accent, "icones": icons,
 }
 
 NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
+    "icones": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub.",
 }

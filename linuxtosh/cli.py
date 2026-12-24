@@ -6,7 +6,8 @@ from functools import partial
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
-from linuxtosh.modules import MODULES, NOTICES, RADII, Changes, windows
+from linuxtosh.modules import (ACCENTS, FOLDERS, MODULES, NOTICES, RADII, Changes, accent, accent_choice, icons,
+                               windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -79,12 +80,15 @@ def main(argv: list[str]) -> int:
         command = commands.add_parser(name, help=text)
         command.add_argument("modules", nargs="+", choices=MODULES, metavar="módulo", help=", ".join(MODULES))
         command.add_argument("--canto", type=int, choices=RADII, help="canto das janelas, em px; sem isto, mantém o atual")
+        command.add_argument("--destaque", choices=ACCENTS, help="cor de destaque; sem isto, mantém a atual")
+        command.add_argument("--pastas", choices=FOLDERS, help="cor das pastas; sem isto, mantém a atual")
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
     options = parser.parse_args(argv[1:])
-    if getattr(options, "canto", None) and "janelas" not in options.modules:
-        parser.error("--canto só vale com o módulo janelas")
+    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones")):
+        if getattr(options, option, None) and module not in options.modules:
+            parser.error(f"--{option} só vale com o módulo {module}")
 
     if options.command is None:
         # O resto precisa funcionar num terminal de texto, sem GTK.
@@ -95,7 +99,12 @@ def main(argv: list[str]) -> int:
     modules = {name: MODULES[name] for name in getattr(options, "modules", ())}
     if "janelas" in modules:
         modules["janelas"] = partial(windows, options.canto)
+    if "icones" in modules:
+        modules["icones"] = partial(icons, options.pastas)
     try:
+        if "cor" in modules:
+            applied = any(entry.module == "cor" for entry in engine.registry.load().values())
+            modules["cor"] = partial(accent, options.destaque or (accent_choice() if applied else "azul"))
         if options.command == "estado":
             return show_status(engine)
         if options.command == "previa":

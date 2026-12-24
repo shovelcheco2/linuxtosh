@@ -3,8 +3,23 @@ import subprocess
 
 import pytest
 
-from linuxtosh.core.targets import File, Setting, ShellExtension, TargetError
-from linuxtosh.modules import DOCK, INTERFACE, MODULES, WINDOWS, font, window_radius, windows
+from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
+from linuxtosh.modules import DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, folder_choice, font, icons, window_radius, windows
+
+
+@pytest.fixture(autouse=True)
+def fake_icons(monkeypatch):
+    def install(theme):
+        main, light, dark = theme._folders()
+        for folder in (main, light, dark):
+            os.makedirs(os.path.join(folder, "places", "scalable"))
+        for name, color in (("molde", "#006efd"), ("original", "#7cc1ea")):
+            os.makedirs(os.path.join(main, ".pastas", name))
+            with open(os.path.join(main, ".pastas", name, "folder.svg"), "w") as file:
+                file.write(f"<svg fill='{color}'/>")
+
+    monkeypatch.setattr(IconTheme, "_install", install)
+    monkeypatch.setattr("linuxtosh.core.icons._refresh_cache", lambda _folder: None)
 
 
 @pytest.fixture
@@ -94,3 +109,24 @@ def test_extension_keeps_the_others(engine):
     assert enabled.strings() == ["antes@x", "depois@x"]
     enabled.write(None)
     disabled.write(None)
+
+
+def test_folder_color_changes_and_is_remembered(engine):
+    folder = os.path.join(os.environ["XDG_DATA_HOME"], "icons")
+    drawing = os.path.join(folder, "Linuxtosh-dark", "places", "scalable", "folder.svg")
+    for choice in ("rosa", "verde", "claro"):
+        engine.apply("icones", icons(choice))
+        assert folder_choice() == choice
+        assert engine.apply("icones", icons()) == []
+        with open(drawing) as file:
+            assert (FOLDERS[choice] if choice != "claro" else "#7cc1ea") in file.read()
+    assert engine.restore().complete
+    assert not [name for name in os.listdir(folder) if name.startswith("Linuxtosh")]
+
+
+def test_foreign_icon_theme_is_not_touched(engine):
+    folder = os.path.join(os.environ["XDG_DATA_HOME"], "icons", "Linuxtosh")
+    os.makedirs(folder)
+    with pytest.raises(TargetError):
+        engine.apply("icones", icons("azul"))
+    os.rmdir(folder)
