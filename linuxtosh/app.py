@@ -76,6 +76,7 @@ LABELS = {
     "font-name": "Fonte da interface",
     "document-font-name": "Fonte dos documentos",
     "titlebar-font": "Fonte dos títulos",
+    "font-antialiasing": "Suavização das letras",
     "dock-position": "Posição do dock",
     "extend-height": "Dock de ponta a ponta",
     "show-apps-at-top": "Botão de aplicativos no início",

@@ -95,6 +95,8 @@ def font() -> Changes:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
     for schema, key in ((INTERFACE, "font-name"), (INTERFACE, "document-font-name"), (WINDOWS, "titlebar-font")):
         changes[Setting(schema, key)] = _with_family(schema, key)
+    # A suavização por subpixel deixa franjas coloridas nas letras sobre o vidro.
+    changes[Setting(INTERFACE, "font-antialiasing")] = "'grayscale'"
     return changes
 
 
