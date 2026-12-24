@@ -13,7 +13,10 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
+import {Agenda, Central} from './central.js';
+
 const UBUNTU_ICON = '/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg';
+const ICONS = 'Linuxtosh';
 const STORES = ['snap-store_snap-store.desktop', 'org.gnome.Software.desktop'];
 
 // Nestes, Ctrl+C e Ctrl+Z interrompem o que está rodando. O Herdr não se declara como terminal.
@@ -92,12 +95,15 @@ class Focus {
         this._changed = changed;
         global.display.connectObject('notify::focus-window', () => this._update(), this);
         Shell.WindowTracker.get_default().connectObject('notify::focus-app', () => this._update(), this);
-        this._update();
+        this._read();
     }
 
     _update() {
-        if (Main.modalCount > 0)
-            return;
+        if (Main.modalCount === 0)
+            this._read();
+    }
+
+    _read() {
         this.window = global.display.focus_window;
         this.app = Shell.WindowTracker.get_default().focus_app;
         this._changed();
@@ -137,12 +143,50 @@ class AppMenu extends PanelMenu.Button {
     }
 });
 
+// O botão de estilo escuro do Ubuntu troca também o tema de ícones, e sempre pelo Yaru.
+class IconKeeper {
+    constructor() {
+        this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._ours = this._isOurs();
+        this._settings.connectObject(
+            'changed::color-scheme', () => this._queue(),
+            'changed::icon-theme', () => {
+                // Durante a troca de estilo o Yaru chega antes da correção; não é escolha de ninguém.
+                if (!this._idle)
+                    this._ours = this._isOurs();
+            }, this);
+    }
+
+    _isOurs() {
+        return this._settings.get_string('icon-theme').startsWith(ICONS);
+    }
+
+    _queue() {
+        this._idle ||= GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+            this._idle = 0;
+            const dark = this._settings.get_string('color-scheme') === 'prefer-dark';
+            const theme = `${ICONS}-${dark ? 'dark' : 'light'}`;
+            if (this._ours && this._settings.get_string('icon-theme') !== theme)
+                this._settings.set_string('icon-theme', theme);
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    destroy() {
+        this._settings.disconnectObject(this);
+        if (this._idle)
+            GLib.source_remove(this._idle);
+    }
+}
+
 export default class LinuxtoshExtension extends Extension {
     enable() {
         const {panel} = Main;
         const {activities, dateMenu, quickSettings} = panel.statusArea;
         panel.add_style_class_name('linuxtosh');
-        quickSettings.menu.actor.add_style_class_name('linuxtosh-controle');
+        this._central = new Central(quickSettings, dateMenu._messageList._messageView._mediaSource);
+        this._agenda = new Agenda(dateMenu);
+        this._iconKeeper = new IconKeeper();
 
         this._clock = dateMenu.container;
         this._activities = activities.container;
@@ -290,6 +334,10 @@ export default class LinuxtoshExtension extends Extension {
         const {panel} = Main;
         Main.sessionMode.disconnectObject(this);
         panel._rightBox.disconnectObject(this);
+        this._central.destroy();
+        this._agenda.destroy();
+        this._iconKeeper.destroy();
+        this._central = this._agenda = this._iconKeeper = null;
         for (const source of [this._clockIdle, this._keysTimeout]) {
             if (source)
                 GLib.source_remove(source);
@@ -303,7 +351,6 @@ export default class LinuxtoshExtension extends Extension {
         this._activities = this._clock = null;
         panel._updatePanel();
 
-        panel.statusArea.quickSettings.menu.actor.remove_style_class_name('linuxtosh-controle');
         panel.remove_style_class_name('linuxtosh');
     }
 }

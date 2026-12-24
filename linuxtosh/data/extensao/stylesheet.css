@@ -74,16 +74,297 @@
   padding: 4px;
 }
 
-.linuxtosh-controle .quick-settings {
+.linuxtosh-controle .quick-settings,
+.linuxtosh-agenda .datemenu-popover {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+.linuxtosh-central {
+  width: 298px;
+  color: white;
+}
+
+.linuxtosh-central.linuxtosh-claro {
+  color: #1d1d1f;
+}
+
+.linuxtosh-pilha {
+  spacing: 10px;
+}
+
+.linuxtosh-peca {
+  border-radius: 33px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(44, 46, 58, 0.9);
+  color: white;
+}
+
+.linuxtosh-claro .linuxtosh-peca {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(243, 244, 248, 0.95);
+  color: #1d1d1f;
+}
+
+.linuxtosh-larga {
+  width: 118px;
+  height: 64px;
+  padding: 0 12px;
+  spacing: 10px;
+}
+
+.linuxtosh-redonda {
+  width: 65px;
+  height: 64px;
+}
+
+.linuxtosh-redonda StIcon {
+  icon-size: 22px;
+}
+
+.linuxtosh-circulo {
+  width: 38px;
+  height: 38px;
+  border-radius: 19px;
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.linuxtosh-circulo StIcon {
+  icon-size: 18px;
+}
+
+.linuxtosh-claro .linuxtosh-circulo {
+  background-color: rgba(0, 0, 0, 0.09);
+}
+
+.linuxtosh-redonda:hover,
+.linuxtosh-redonda:focus {
+  background-color: rgba(74, 76, 90, 0.92);
+}
+
+.linuxtosh-claro .linuxtosh-redonda:hover,
+.linuxtosh-claro .linuxtosh-redonda:focus {
+  background-color: rgba(255, 255, 255, 0.98);
+}
+
+.linuxtosh-circulo:hover,
+.linuxtosh-circulo:focus {
+  background-color: rgba(255, 255, 255, 0.26);
+}
+
+.linuxtosh-redonda:checked,
+.linuxtosh-circulo:checked,
+.linuxtosh-claro .linuxtosh-redonda:checked,
+.linuxtosh-claro .linuxtosh-circulo:checked {
+  background-color: white;
+  color: -st-accent-color;
+}
+
+.linuxtosh-redonda:insensitive,
+.linuxtosh-circulo:insensitive {
+  color: rgba(140, 140, 148, 1);
+}
+
+.linuxtosh-titulo {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.linuxtosh-detalhe {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.linuxtosh-claro .linuxtosh-detalhe {
+  color: rgba(0, 0, 0, 0.6);
+}
+
+.linuxtosh-texto {
+  border-radius: 12px;
+}
+
+.linuxtosh-texto:focus,
+.linuxtosh-simbolo:focus,
+.linuxtosh-voltar:focus {
+  box-shadow: inset 0 0 0 2px -st-accent-color;
+}
+
+.linuxtosh-musica {
+  width: 116px;
+  height: 114px;
+  padding: 13px;
+  border-radius: 28px;
+}
+
+.linuxtosh-capa {
+  icon-size: 38px;
+  border-radius: 9px;
+  margin-bottom: 6px;
+}
+
+.linuxtosh-tocador {
+  spacing: 14px;
+}
+
+.linuxtosh-simbolo {
+  padding: 4px;
+  border-radius: 12px;
+}
+
+.linuxtosh-simbolo StIcon {
+  icon-size: 16px;
+}
+
+.linuxtosh-regua {
+  height: 60px;
+  padding: 0 14px;
   border-radius: 26px;
-  padding: 14px;
 }
 
-.linuxtosh-controle .quick-toggle,
-.linuxtosh-controle .quick-toggle-has-menu {
-  border-radius: 16px;
+.linuxtosh-regua .linuxtosh-titulo {
+  margin: 10px 2px 1px;
 }
 
-.linuxtosh-controle .quick-toggle-menu {
-  border-radius: 20px;
+.linuxtosh-regua-linha {
+  spacing: 5px;
+}
+
+.linuxtosh-regua .slider {
+  height: 20px;
+  color: white;
+  -barlevel-height: 8px;
+  -barlevel-background-color: rgba(255, 255, 255, 0.25);
+  -barlevel-active-background-color: white;
+  -barlevel-overdrive-color: #ff9f0a;
+  -slider-handle-radius: 6px;
+  -slider-handle-border-width: 0;
+}
+
+.linuxtosh-claro .linuxtosh-regua .slider {
+  -barlevel-background-color: rgba(0, 0, 0, 0.16);
+  -barlevel-active-background-color: -st-accent-color;
+}
+
+.linuxtosh-voltar {
+  margin-bottom: 8px;
+  padding: 5px 13px 5px 9px;
+  border-radius: 14px;
+  background-color: rgba(44, 46, 58, 0.92);
+  color: white;
+}
+
+.linuxtosh-claro .linuxtosh-voltar {
+  background-color: rgba(243, 244, 248, 0.94);
+  color: #1d1d1f;
+}
+
+.linuxtosh-voltar-caixa {
+  spacing: 5px;
+}
+
+.linuxtosh-voltar StIcon {
+  icon-size: 14px;
+}
+
+.linuxtosh-central .quick-toggle-menu {
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  background-color: rgba(44, 46, 58, 0.96);
+}
+
+.linuxtosh-central.linuxtosh-claro .quick-toggle-menu {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(243, 244, 248, 0.97);
+}
+
+.linuxtosh-agenda #calendarArea {
+  width: 300px;
+  spacing: 10px;
+}
+
+.linuxtosh-agenda .message-list {
+  width: 300px;
+  max-height: 250px;
+  padding: 0;
+  margin: 0;
+  border: none;
+}
+
+.linuxtosh-agenda .datemenu-calendar-column {
+  width: 300px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  spacing: 10px;
+}
+
+.linuxtosh-agenda .message,
+.linuxtosh-agenda .calendar,
+.linuxtosh-agenda .events-button,
+.linuxtosh-agenda .world-clocks-button,
+.linuxtosh-agenda .weather-button {
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  background-color: rgba(44, 46, 58, 0.9);
+}
+
+.linuxtosh-agenda.linuxtosh-claro .message,
+.linuxtosh-agenda.linuxtosh-claro .calendar,
+.linuxtosh-agenda.linuxtosh-claro .events-button,
+.linuxtosh-agenda.linuxtosh-claro .world-clocks-button,
+.linuxtosh-agenda.linuxtosh-claro .weather-button {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(243, 244, 248, 0.94);
+}
+
+.linuxtosh-agenda .calendar {
+  padding: 10px 12px;
+}
+
+.linuxtosh-agenda .message-view {
+  padding: 0;
+  margin: 0;
+}
+
+.linuxtosh-agenda .message-list-controls {
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.linuxtosh-agenda .calendar .calendar-month-header .calendar-month-label {
+  background-color: transparent;
+  font-weight: 700;
+  color: #ff453a;
+}
+
+.linuxtosh-agenda .calendar .calendar-day-heading {
+  margin: 0 6px;
+  background-color: transparent;
+}
+
+.linuxtosh-agenda .calendar .calendar-day {
+  margin: 0 6px;
+  background-color: transparent;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border-radius: 14px;
+}
+
+.linuxtosh-agenda .calendar .calendar-day:hover,
+.linuxtosh-agenda .calendar .calendar-day:focus,
+.linuxtosh-agenda .calendar .calendar-day:selected {
+  background-color: rgba(140, 140, 150, 0.35);
+}
+
+.linuxtosh-agenda .calendar .calendar-day.calendar-today,
+.linuxtosh-agenda .calendar .calendar-day.calendar-today:hover,
+.linuxtosh-agenda .calendar .calendar-day.calendar-today:selected {
+  background-color: #ff453a;
+  color: white;
 }
