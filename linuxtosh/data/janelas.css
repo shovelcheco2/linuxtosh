@@ -51,6 +51,16 @@
   }
 }
 
+.navigation-sidebar > row {
+  min-height: 30px;
+}
+
+sidebar .navigation-sidebar > row > box {
+  min-height: 26px;
+  padding-top: 2px;
+  padding-bottom: 2px;
+}
+
 windowcontrols {
   border-spacing: 1px;
 }
