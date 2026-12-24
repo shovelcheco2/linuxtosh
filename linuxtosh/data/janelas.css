@@ -126,15 +126,16 @@ headerbar > windowcontrols > button.close,
 headerbar > windowcontrols > button.minimize,
 headerbar > windowcontrols > button.maximize {
   min-width: 20px;
+  min-height: 24px;
   padding: 0;
-  margin: 0 -1px;
+  margin: -2px -2px 0;
 }
 
 /* Nos apps web o ícone da página vem colado no último botão. */
-headerbar > windowcontrols > button.maximize { margin-right: 5px; }
+headerbar > windowcontrols > button.maximize { margin-right: 8px; }
 
 /* Classe que só eles usam: o primeiro botão fica a 20 px da borda, como nas outras janelas. */
-headerbar.header-bar { padding: 0 13px; }
+headerbar.header-bar { padding: 0 14px; }
 
 headerbar > windowcontrols > button.close > image,
 headerbar > windowcontrols > button.minimize > image,
@@ -144,9 +145,13 @@ headerbar > windowcontrols > button.maximize > image {
   box-shadow: none;
 }
 
-headerbar > windowcontrols > button.close > image { background-image: radial-gradient(circle at center, #ff5f57 5.5px, transparent 6.5px); }
-headerbar > windowcontrols > button.minimize > image { background-image: radial-gradient(circle at center, #febc2e 5.5px, transparent 6.5px); }
-headerbar > windowcontrols > button.maximize > image { background-image: radial-gradient(circle at center, #28c840 5.5px, transparent 6.5px); }
+headerbar > windowcontrols > button.close > image { background-image: radial-gradient(circle at center, #ff5f57 6.4px, transparent 7px); }
+headerbar > windowcontrols > button.minimize > image { background-image: radial-gradient(circle at center, #febc2e 6.4px, transparent 7px); }
+headerbar > windowcontrols > button.maximize > image { background-image: radial-gradient(circle at center, #28c840 6.4px, transparent 7px); }
+/* O símbolo do tema ocuparia o botão inteiro, por isso ele vem desenhado no fundo. */
+headerbar > windowcontrols > button.close:hover > image { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6' stroke='%23000' stroke-opacity='.65' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"), radial-gradient(circle at center, #ff5f57 6.4px, transparent 7px); }
+headerbar > windowcontrols > button.minimize:hover > image { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M4.5 8h7' stroke='%23000' stroke-opacity='.65' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"), radial-gradient(circle at center, #febc2e 6.4px, transparent 7px); }
+headerbar > windowcontrols > button.maximize:hover > image { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M8 4.5v7M4.5 8h7' stroke='%23000' stroke-opacity='.65' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E"), radial-gradient(circle at center, #28c840 6.4px, transparent 7px); }
 
 @media (prefers-contrast: more) {
   windowcontrols > button.close > image,
