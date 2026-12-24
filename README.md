@@ -25,6 +25,8 @@ Os botões de janela do macOS valem também no Brave, Chrome, Chromium e Edge, i
 
 Com o módulo de ícones, os programas Qt 6 em Wayland ganham os botões de janela coloridos; o contorno cinza e o espaçamento são do Qt e permanecem.
 
+O que o módulo do Firefox faz vale também para o Thunderbird, o Zen, o LibreWolf, o Floorp e o Waterfox, quando houver perfil deles.
+
 ## Desenvolvimento
 
 ```bash
