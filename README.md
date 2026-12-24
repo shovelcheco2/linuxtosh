@@ -1,0 +1,22 @@
+# Linuxtosh
+
+[![Plataforma](https://img.shields.io/badge/plataforma-GNOME%2050-informational)](#requisitos)
+[![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
+
+App para Ubuntu com GNOME que aproxima o visual e o uso do macOS. Cada parte é opcional e pode ser desfeita, e o app sugere quais efeitos ligar conforme a máquina.
+
+Em desenvolvimento, ainda sem versão para instalar.
+
+## Requisitos
+
+Ubuntu 26.04 com GNOME 50 em Wayland.
+
+## Créditos
+
+Desenvolvido com auxílio de ferramentas de IA.
+
+Projeto independente, sem vínculo com a Apple. macOS é marca da Apple Inc.
+
+## Licença
+
+[MIT](LICENSE)
