@@ -10,7 +10,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import File, Target, TargetError
+from linuxtosh.core.targets import File, ShellExtension, Target, TargetError
 from linuxtosh.modules import MODULES, NOTICES, RADII, window_radius, windows
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
@@ -18,6 +18,7 @@ ERRORS = (ApplyError, RegistryError, TargetError)
 
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK 4"),
+    "barra": ("Barra superior", "Translúcida, com menu do sistema e relógio à direita"),
     "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
     "fonte": ("Fonte Inter", "Na interface, nos documentos e nos títulos"),
     "dock": ("Dock", "Embaixo, centralizado e com a lixeira"),
@@ -41,6 +42,8 @@ LABELS = {
 def label(target: Target) -> str:
     if isinstance(target, File):
         return target.path.replace(GLib.get_home_dir(), "~", 1)
+    if isinstance(target, ShellExtension):
+        return "Extensão da barra"
     return LABELS.get(target.key, str(target))
 
 
@@ -201,7 +204,7 @@ class Window(Adw.ApplicationWindow):
 
     def _on_restore_all(self, _row: Adw.ButtonRow) -> None:
         dialog = Adw.AlertDialog(heading="Restaurar tudo?",
-                                 body="Janelas, botões, fonte e dock voltam a ser como eram antes do Linuxtosh.")
+                                 body="Tudo o que o Linuxtosh aplicou volta a ser como era antes.")
         dialog.add_response("cancel", "Cancelar")
         dialog.add_response("restore", "Restaurar")
         dialog.set_response_appearance("restore", Adw.ResponseAppearance.DESTRUCTIVE)

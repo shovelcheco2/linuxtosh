@@ -10,7 +10,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
 from linuxtosh.core.engine import State
-from linuxtosh.core.targets import File, Setting, Target, TargetError
+from linuxtosh.core.targets import File, Setting, ShellExtension, Target, TargetError
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -21,6 +21,7 @@ FONT_FILES = ("InterVariable.ttf", "InterVariable-Italic.ttf")
 DATA = os.path.join(os.path.dirname(__file__), "data")
 FONT_SOURCE = os.path.join(DATA, "fontes")
 
+EXTENSION = "linuxtosh@shovelcheco2.github.io"
 THEME_IMPORT = b'@import url("linuxtosh.css");\n'
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
@@ -89,11 +90,23 @@ def windows(radius: int | None = None) -> Changes:
     return {theme: File.content(rules), entry: File.content(css, current["modo"])}
 
 
+def bar() -> Changes:
+    source = os.path.join(DATA, "extensao")
+    folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
+    changes: Changes = {}
+    for name in ("extension.js", "metadata.json", "stylesheet.css"):
+        with open(os.path.join(source, name), "rb") as file:
+            changes[File(os.path.join(folder, name))] = File.content(file.read())
+    changes[ShellExtension(EXTENSION)] = "ligada"
+    return changes
+
+
 MODULES: dict[str, Callable[[], Changes]] = {
-    "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows,
+    "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
 }
 
 NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
+    "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
 }

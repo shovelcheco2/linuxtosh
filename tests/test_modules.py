@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from linuxtosh.core.targets import File, Setting, TargetError
+from linuxtosh.core.targets import File, Setting, ShellExtension, TargetError
 from linuxtosh.modules import DOCK, INTERFACE, MODULES, WINDOWS, font, window_radius, windows
 
 
@@ -79,3 +79,18 @@ def test_windows_remember_radius(engine, gtk_css):
     assert engine.restore().complete
     assert window_radius() == 20
     open(gtk_css, "w").close()
+
+
+def test_extension_keeps_the_others(engine):
+    enabled, disabled = (Setting("org.gnome.shell", f"{name}-extensions") for name in ("enabled", "disabled"))
+    enabled.write("['antes@x']")
+    disabled.write("['nova@x', 'fora@x']")
+    target = ShellExtension("nova@x")
+    engine.apply("barra", {target: "ligada"})
+    assert target.read() == "ligada"
+    assert enabled.strings() == ["antes@x", "nova@x"] and disabled.strings() == ["fora@x"]
+    enabled.write("['antes@x', 'nova@x', 'depois@x']")
+    assert engine.restore().complete
+    assert enabled.strings() == ["antes@x", "depois@x"]
+    enabled.write(None)
+    disabled.write(None)

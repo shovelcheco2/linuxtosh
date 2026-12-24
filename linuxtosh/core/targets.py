@@ -32,6 +32,13 @@ class Setting:
         value = self._open()[0].get_user_value(self.key)
         return None if value is None else value.print_(True)
 
+    def strings(self) -> list[str]:
+        return self._open()[0].get_strv(self.key)
+
+    def write_strings(self, values: list[str]) -> None:
+        default = self._open()[0].get_default_value(self.key).unpack()
+        self.write(None if values == default else GLib.Variant("as", values).print_(True))
+
     def normalize(self, state: str | None) -> str | None:
         return None if state is None else self._parse(state).print_(True)
 
@@ -126,7 +133,44 @@ class File:
         return {"tipo": "arquivo", "caminho": self.path}
 
 
-Target = Setting | File
+@dataclass(frozen=True)
+class ShellExtension:
+    """Liga ou desliga uma extensão sem tocar nas outras da lista, que é compartilhada."""
+    uuid: str
+
+    def __str__(self) -> str:
+        return f"extensão {self.uuid}"
+
+    def _lists(self) -> tuple[Setting, list[str], Setting, list[str]]:
+        enabled, disabled = (Setting("org.gnome.shell", f"{name}-extensions") for name in ("enabled", "disabled"))
+        return enabled, enabled.strings(), disabled, disabled.strings()
+
+    def read(self) -> str:
+        _, enabled, _, disabled = self._lists()
+        return "ligada" if self.uuid in enabled and self.uuid not in disabled else "desligada"
+
+    def normalize(self, state: str) -> str:
+        return state
+
+    def write(self, state: str) -> None:
+        enabled_key, enabled, disabled_key, disabled = self._lists()
+        if state == "ligada":
+            # A lista de desligadas vence a de ligadas.
+            if self.uuid in disabled:
+                disabled_key.write_strings([uuid for uuid in disabled if uuid != self.uuid])
+            if self.uuid not in enabled:
+                enabled_key.write_strings([*enabled, self.uuid])
+        elif self.uuid in enabled:
+            enabled_key.write_strings([uuid for uuid in enabled if uuid != self.uuid])
+
+    def missing_parents(self) -> list[str]:
+        return []
+
+    def to_dict(self) -> dict:
+        return {"tipo": "extensao", "uuid": self.uuid}
+
+
+Target = Setting | File | ShellExtension
 
 
 def from_dict(data: dict) -> Target:
@@ -134,4 +178,6 @@ def from_dict(data: dict) -> Target:
         return Setting(data["esquema"], data["chave"], data["caminho"])
     if data["tipo"] == "arquivo":
         return File(data["caminho"])
+    if data["tipo"] == "extensao":
+        return ShellExtension(data["uuid"])
     raise ValueError(data["tipo"])

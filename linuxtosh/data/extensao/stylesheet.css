@@ -1,0 +1,33 @@
+#panel.linuxtosh {
+  height: 26px;
+  background-color: rgba(20, 20, 24, 0.38);
+  box-shadow: none;
+}
+
+#panel.linuxtosh:overview {
+  background-color: transparent;
+}
+
+#panel.linuxtosh .panel-button {
+  border-radius: 6px;
+  -natural-hpadding: 9px;
+  -minimum-hpadding: 5px;
+}
+
+#panel.linuxtosh .linuxtosh-app {
+  font-weight: bold;
+}
+
+.linuxtosh-controle .quick-settings {
+  border-radius: 26px;
+  padding: 14px;
+}
+
+.linuxtosh-controle .quick-toggle,
+.linuxtosh-controle .quick-toggle-has-menu {
+  border-radius: 16px;
+}
+
+.linuxtosh-controle .quick-toggle-menu {
+  border-radius: 20px;
+}

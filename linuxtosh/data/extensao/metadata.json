@@ -1,0 +1,8 @@
+{
+  "uuid": "linuxtosh@shovelcheco2.github.io",
+  "name": "Linuxtosh",
+  "description": "Barra superior, botão do sistema e Central de Controle do Linuxtosh.",
+  "url": "https://github.com/shovelcheco2/linuxtosh",
+  "shell-version": ["50"],
+  "version": 1
+}
