@@ -454,3 +454,144 @@
 #dash.linuxtosh-aumento .overview-icon {
   background-color: transparent;
 }
+
+.linuxtosh-programas {
+  spacing: 10px;
+  color: white;
+  font-size: 11px;
+}
+
+.linuxtosh-programas-barra,
+.linuxtosh-programas-painel {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(44, 46, 58, 0.94);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.32);
+}
+
+.linuxtosh-programas-barra {
+  width: 412px;
+  height: 75px;
+  padding: 0 28px;
+  border-radius: 38px;
+}
+
+.linuxtosh-programas-painel {
+  width: 728px;
+  height: 450px;
+  padding: 17px 16px 0;
+  border-radius: 28px;
+}
+
+.linuxtosh-programas.linuxtosh-claro {
+  color: #1d1d1f;
+}
+
+.linuxtosh-claro .linuxtosh-programas-barra,
+.linuxtosh-claro .linuxtosh-programas-painel {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(243, 244, 248, 0.95);
+}
+
+.linuxtosh-programas-busca,
+.linuxtosh-programas-busca:focus,
+.linuxtosh-programas-busca:hover {
+  padding: 0;
+  border: none;
+  background-color: transparent;
+  box-shadow: none;
+  color: white;
+  font-size: 20px;
+}
+
+.linuxtosh-claro .linuxtosh-programas-busca,
+.linuxtosh-claro .linuxtosh-programas-busca:focus,
+.linuxtosh-claro .linuxtosh-programas-busca:hover {
+  color: #1d1d1f;
+}
+
+.linuxtosh-programas-busca StIcon {
+  icon-size: 21px;
+  margin-right: 13px;
+}
+
+.linuxtosh-programas-busca StLabel.hint-text {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.linuxtosh-claro .linuxtosh-programas-busca StLabel.hint-text {
+  color: rgba(0, 0, 0, 0.45);
+}
+
+.linuxtosh-programas-filtros {
+  padding: 0 2px 13px;
+  spacing: 7px;
+}
+
+.linuxtosh-programas-linha {
+  height: 1px;
+  margin: 6px 2px 7px;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.linuxtosh-claro .linuxtosh-programas-linha {
+  background-color: rgba(0, 0, 0, 0.14);
+}
+
+.linuxtosh-programas-filtro {
+  padding: 5px 9px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.1);
+  font-weight: 500;
+}
+
+.linuxtosh-programas-filtro:hover {
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.linuxtosh-claro .linuxtosh-programas-filtro {
+  background-color: rgba(0, 0, 0, 0.06);
+}
+
+.linuxtosh-claro .linuxtosh-programas-filtro:hover {
+  background-color: rgba(0, 0, 0, 0.12);
+}
+
+.linuxtosh-programas-filtro:checked,
+.linuxtosh-claro .linuxtosh-programas-filtro:checked {
+  background-color: -st-accent-color;
+  color: -st-accent-fg-color;
+}
+
+.linuxtosh-programa {
+  width: 98px;
+  height: 84px;
+  padding: 3px 3px 5px;
+  border-radius: 14px;
+}
+
+.linuxtosh-programa-caixa {
+  spacing: 1px;
+}
+
+.linuxtosh-programa:hover {
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+.linuxtosh-programa:selected,
+.linuxtosh-programa:active {
+  background-color: rgba(255, 255, 255, 0.17);
+}
+
+.linuxtosh-claro .linuxtosh-programa:hover {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.linuxtosh-claro .linuxtosh-programa:selected,
+.linuxtosh-claro .linuxtosh-programa:active {
+  background-color: rgba(0, 0, 0, 0.11);
+}
+
+.linuxtosh-programas-vazio {
+  padding-top: 70px;
+  font-size: 13px;
+}

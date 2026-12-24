@@ -14,7 +14,7 @@ const PINNED_SLOTS = 6;
 const HIDE_OTHERS = 'linuxtosh-ocultar-outros';
 const CALCULATORS = ['org.gnome.Calculator.desktop', 'gnome-calculator_gnome-calculator.desktop'];
 
-function syncStyle(actor) {
+export function syncStyle(actor) {
     if (Main.getStyleVariant() === 'light')
         actor.add_style_class_name('linuxtosh-claro');
     else

@@ -5,7 +5,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-const DOCK = 'dashtodockContainer';
+export const DOCK = 'dashtodockContainer';
 // Até quantos ícones de distância do ponteiro o aumento alcança.
 const REACH = 2.5;
 // Em milissegundos, para os arquivos de opções que ainda não trazem a duração.

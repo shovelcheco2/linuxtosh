@@ -17,6 +17,7 @@ import {DockMagnifier} from './aumento.js';
 import {Agenda, Central} from './central.js';
 import {IconKeeper, UniformIcons} from './icones.js';
 import {ProgramMenus} from './menus.js';
+import {Programs} from './programas.js';
 
 const UBUNTU_ICON = '/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg';
 const STORES = ['snap-store_snap-store.desktop', 'org.gnome.Software.desktop'];
@@ -98,6 +99,7 @@ export default class LinuxtoshExtension extends Extension {
         this._iconKeeper = new IconKeeper();
         this._uniformIcons = new UniformIcons();
         this._magnifier = new DockMagnifier();
+        this._programs = new Programs();
 
         this._clock = dateMenu.container;
         this._activities = activities.container;
@@ -145,9 +147,11 @@ export default class LinuxtoshExtension extends Extension {
         this._central.destroy();
         this._agenda.destroy();
         this._iconKeeper.destroy();
+        this._programs.destroy();
         this._magnifier.destroy();
         this._uniformIcons.destroy();
         this._central = this._agenda = this._iconKeeper = this._uniformIcons = this._magnifier = null;
+        this._programs = null;
         if (this._clockIdle)
             GLib.source_remove(this._clockIdle);
         this._clockIdle = 0;
