@@ -1,5 +1,7 @@
 import base64
+import json
 import os
+import socket
 import stat
 import tempfile
 from dataclasses import dataclass
@@ -134,6 +136,82 @@ class File:
 
 
 @dataclass(frozen=True)
+class JsonKey:
+    """Uma chave de um JSON que o próprio programa regrava, por isso o resto do arquivo não entra no registro."""
+    path: str
+    keys: tuple[str, ...]
+    # Pasta de dados de um programa Chromium ou Electron, que ao fechar grava por cima do que mudou com ele aberto.
+    profile: str | None = None
+
+    def __str__(self) -> str:
+        return f"{self.path} {'.'.join(self.keys)}"
+
+    def _load(self) -> dict:
+        try:
+            with open(self.path, encoding="utf-8") as file:
+                data = json.load(file)
+        except OSError as error:
+            raise TargetError(f"{self}: {error.strerror}") from error
+        except ValueError as error:
+            raise TargetError(f"{self}: o arquivo não é um JSON válido") from error
+        if not isinstance(data, dict):
+            raise TargetError(f"{self}: o arquivo não tem o formato esperado")
+        return data
+
+    def read(self) -> str | None:
+        if not os.path.exists(self.path):
+            return None
+        value = self._load()
+        for key in self.keys:
+            if not isinstance(value, dict) or key not in value:
+                return None
+            value = value[key]
+        return self._dump(value)
+
+    @staticmethod
+    def _dump(value: object) -> str:
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+    def normalize(self, state: str | None) -> str | None:
+        return None if state is None else self._dump(json.loads(state))
+
+    def in_use(self) -> bool:
+        if self.profile is None:
+            return False
+        try:
+            host, _, pid = os.readlink(os.path.join(self.profile, "SingletonLock")).rpartition("-")
+        except OSError:
+            return False
+        return host != socket.gethostname() or not pid.isdigit() or os.path.exists(f"/proc/{pid}")
+
+    def write(self, state: str | None) -> None:
+        if self.in_use():
+            raise TargetError(f"{self}: o programa está aberto. Feche-o e tente de novo")
+        if state is None and not os.path.exists(self.path):
+            return
+        data = parent = self._load()
+        for key in self.keys[:-1]:
+            if state is None and key not in parent:
+                return
+            parent = parent.setdefault(key, {})
+            if not isinstance(parent, dict):
+                raise TargetError(f"{self}: o arquivo não tem o formato esperado")
+        if state is None:
+            parent.pop(self.keys[-1], None)
+        else:
+            parent[self.keys[-1]] = json.loads(state)
+        file = File(os.path.realpath(self.path))
+        mode = file.read()["modo"]
+        file.write(File.content(json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode(), mode))
+
+    def missing_parents(self) -> list[str]:
+        return []
+
+    def to_dict(self) -> dict:
+        return {"tipo": "json", "caminho": self.path, "chaves": list(self.keys), "perfil": self.profile}
+
+
+@dataclass(frozen=True)
 class ShellExtension:
     """Liga ou desliga uma extensão sem tocar nas outras da lista, que é compartilhada."""
     uuid: str
@@ -170,7 +248,7 @@ class ShellExtension:
         return {"tipo": "extensao", "uuid": self.uuid}
 
 
-Target = Setting | File | ShellExtension | IconTheme | CursorTheme
+Target = Setting | File | JsonKey | ShellExtension | IconTheme | CursorTheme
 
 
 def from_dict(data: dict) -> Target:
@@ -178,6 +256,8 @@ def from_dict(data: dict) -> Target:
         return Setting(data["esquema"], data["chave"], data["caminho"])
     if data["tipo"] == "arquivo":
         return File(data["caminho"])
+    if data["tipo"] == "json":
+        return JsonKey(data["caminho"], tuple(data["chaves"]), data["perfil"])
     if data["tipo"] == "extensao":
         return ShellExtension(data["uuid"])
     if data["tipo"] == "icones":
