@@ -20,6 +20,7 @@ class Machine:
     weak_graphics: bool = False
     battery: bool = False
     firefox: bool = True
+    browsers: bool = True
 
 
 @dataclass
@@ -57,6 +58,8 @@ def suggest(machine: Machine) -> Suggestions:
     result.reasons = [(f"Estilo {result.preset}", style), *tweaks]
     if not machine.firefox:
         result.reasons.append(("Firefox de fora", "Nenhum perfil do Firefox foi encontrado"))
+    if not machine.browsers:
+        result.reasons.append(("Navegadores de fora", "Nenhum perfil do Brave, Chrome, Chromium ou Edge foi encontrado"))
     return result
 
 
@@ -91,5 +94,6 @@ def _battery(sys: str) -> bool:
                for supply in glob.glob(os.path.join(sys, "class", "power_supply", "*")))
 
 
-def read_machine(screen_height: int | None, firefox: bool, sys: str = "/sys", proc: str = "/proc") -> Machine:
-    return Machine(_memory(proc), screen_height, _weak_graphics(sys), _battery(sys), firefox)
+def read_machine(screen_height: int | None, firefox: bool, sys: str = "/sys", proc: str = "/proc",
+                 browsers: bool = True) -> Machine:
+    return Machine(_memory(proc), screen_height, _weak_graphics(sys), _battery(sys), firefox, browsers)

@@ -11,11 +11,12 @@ gi.require_version("Pango", "1.0")
 
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
+from linuxtosh.core.browsers import browser_profiles
 from linuxtosh.core.cursors import NAME as CURSORS, VERSION as CURSORS_VERSION
 from linuxtosh.core.engine import State
 from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, Setting, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import CursorTheme, File, IconTheme, JsonKey, Setting, ShellExtension, Target, TargetError
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -194,11 +195,13 @@ def _flatpak_theme() -> Changes:
     return {target: File.content(rules.to_data()[0].encode(), current["modo"])}
 
 
+def _gtk_themes(config: str, radius: int | None) -> Changes:
+    return {**_themed(os.path.join(config, "gtk-4.0"), "gtk.css", "janelas.css", radius),
+            **_themed(os.path.join(config, "gtk-3.0"), "gtk.css", "janelas-gtk3.css", radius)}
+
+
 def windows(radius: int | None = None) -> Changes:
-    folder = os.path.dirname(_theme_file().path)
-    gtk3 = os.path.join(GLib.get_user_config_dir(), "gtk-3.0")
-    return {**_themed(folder, "gtk.css", "janelas.css", radius),
-            **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius), **_flatpak_theme()}
+    return {**_gtk_themes(GLib.get_user_config_dir(), radius), **_flatpak_theme()}
 
 
 def gecko_profiles() -> dict[str, str]:
@@ -227,7 +230,9 @@ def gecko_profiles() -> dict[str, str]:
 
 
 def available(module: str) -> bool:
-    return module != "firefox" or bool(gecko_profiles())
+    if module == "firefox":
+        return bool(gecko_profiles())
+    return module != "navegadores" or bool(browser_profiles())
 
 
 def _gecko_profile(profile: str, app: str, radius: int | None) -> Changes:
@@ -268,6 +273,26 @@ def firefox(radius: int | None = None) -> Changes:
     changes: Changes = {}
     for profile, app in profiles.items():
         changes |= _gecko_profile(profile, app, radius)
+    return changes
+
+
+def browsers() -> Changes:
+    profiles = browser_profiles()
+    if not profiles:
+        raise TargetError("nenhum perfil do Brave, Chrome, Chromium ou Edge foi encontrado")
+    snaps = os.path.join(GLib.get_home_dir(), "snap") + os.sep
+    changes: Changes = {}
+    for folder, path in profiles:
+        # O navegador desliga o tema GTK quando há outro tema ou cor escolhida, e a escolha do usuário fica.
+        if JsonKey(path, ("extensions", "theme", "id")).read() not in (None, '""'):
+            continue
+        changes[JsonKey(path, ("extensions", "theme", "system_theme"), folder)] = "1"
+        if folder.startswith(snaps):
+            # Dentro do snap o GTK lê a configuração desta pasta, não a do usuário.
+            snap = folder.removeprefix(snaps).split(os.sep)[0]
+            changes |= _gtk_themes(os.path.join(snaps, snap, "current", ".config"), None)
+    if not changes:
+        raise TargetError("todos os perfis usam um tema próprio. Volte ao tema padrão no navegador antes de aplicar")
     return changes
 
 
@@ -347,7 +372,7 @@ def pointer() -> Changes:
 
 MODULES: dict[str, Callable[[], Changes]] = {
     "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows, "barra": bar,
-    "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox,
+    "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox, "navegadores": browsers,
 }
 
 # Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
@@ -365,6 +390,8 @@ NOTICES = {
     "icones": "O estilo tingido só funciona com a barra superior ligada. "
               "Na primeira vez, baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
               "Para personalizar pastas pelo botão direito, feche e abra o Arquivos.",
+    "navegadores": "Só dá para aplicar ou desfazer com os navegadores e os apps web fechados. Os botões vêm do módulo "
+                   "Janelas, que precisa estar ligado. Perfis com tema ou cor própria ficam como estão.",
     "seta": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
             "A seta nova aparece quando o ponteiro passa de uma janela para outra.",
 }
