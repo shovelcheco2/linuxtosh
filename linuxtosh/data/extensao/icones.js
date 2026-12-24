@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Cogl from 'gi://Cogl';
 import GdkPixbuf from 'gi://GdkPixbuf';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -90,13 +91,27 @@ function measure(path) {
 export class UniformIcons {
     constructor() {
         this._cache = new Map();
+        this._tinted = false;
+        this._file = Gio.File.new_for_path(
+            GLib.build_filenamev([GLib.get_user_config_dir(), 'linuxtosh', 'icones.json']));
+        this._monitor = this._file.monitor_file(Gio.FileMonitorFlags.NONE, null);
+        this._monitor.connectObject('changed', () => {
+            this._load();
+            this._refresh();
+        }, this);
+        this._load();
+        this._settings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+        this._settings.connectObject('changed::accent-color', () => {
+            if (this._tinted)
+                this._refresh();
+        }, this);
         this._theme = new St.IconTheme();
         this._injections = new InjectionManager();
         const uniform = this;
         this._injections.overrideMethod(Shell.App.prototype, 'create_icon_texture', original => function (size) {
             const texture = original.call(this, size);
             try {
-                return uniform._dress(this, size, texture);
+                return uniform._tint(uniform._dress(this, size, texture));
             } catch (error) {
                 console.warn(`Linuxtosh: ícone de ${this.get_id()}: ${error.message}`);
                 return texture;
@@ -107,6 +122,29 @@ export class UniformIcons {
 
     _refresh() {
         St.TextureCache.get_default().emit('icon-theme-changed');
+    }
+
+    _load() {
+        this._tinted = false;
+        try {
+            const [, data] = this._file.load_contents(null);
+            this._tinted = JSON.parse(new TextDecoder().decode(data)).estilo === 'tingido';
+        } catch (error) {
+            if (!(error instanceof SyntaxError) && !error.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND))
+                console.warn(`Linuxtosh: ${error.message}`);
+        }
+    }
+
+    _tint(actor) {
+        if (this._tinted && St.Settings.get().gtk_icon_theme.startsWith(THEME)) {
+            const [accent] = St.ThemeContext.get_for_stage(global.stage).get_accent_color();
+            // Clareada, para a cor não sumir nos ícones escuros.
+            const [red, green, blue] = [accent.red, accent.green, accent.blue]
+                .map(value => Math.round(value + (255 - value) * 0.35));
+            const tint = new Cogl.Color({red, green, blue, alpha: 255});
+            actor.add_effect(new Clutter.ColorizeEffect({tint}));
+        }
+        return actor;
     }
 
     _dress(app, size, texture) {
@@ -162,6 +200,9 @@ export class UniformIcons {
     }
 
     destroy() {
+        this._monitor.disconnectObject(this);
+        this._monitor.cancel();
+        this._settings.disconnectObject(this);
         this._injections.clear();
         this._refresh();
     }

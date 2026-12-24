@@ -43,6 +43,7 @@ DOCK_SIZE = 44
 DOCK_SIZES = range(16, 65)
 # Em por cento do tamanho do ícone sob o ponteiro.
 MAGNIFY = {"desligado": 0, "minimo": 10, "leve": 20, "medio": 35, "grande": 50}
+ICON_STYLES = ("padrao", "tingido")
 # Em milissegundos.
 SPEEDS = {"lenta": 300, "normal": 120, "rapida": 60}
 
@@ -70,16 +71,20 @@ def font() -> Changes:
     return changes
 
 
-def _dock_options() -> File:
-    return File(os.path.join(GLib.get_user_config_dir(), "linuxtosh", "dock.json"))
+def _options(name: str) -> File:
+    return File(os.path.join(GLib.get_user_config_dir(), "linuxtosh", name))
+
+
+def _option(name: str, option: str) -> str | int | None:
+    try:
+        with open(_options(name).path, encoding="utf-8") as file:
+            return json.load(file)[option]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def _dock_choice(option: str, choices: dict[str, int], default: str) -> str:
-    try:
-        with open(_dock_options().path, encoding="utf-8") as file:
-            current = json.load(file)[option]
-    except (OSError, ValueError, KeyError, TypeError):
-        return default
+    current = _option("dock.json", option)
     return next((name for name, value in choices.items() if value == current), default)
 
 
@@ -99,7 +104,7 @@ def dock(magnify: str | None = None, size: int = DOCK_SIZE, speed: str | None = 
     options = json.dumps({"aumento": MAGNIFY[magnify or magnify_choice()],
                           "duracao": SPEEDS[speed or speed_choice()]}) + "\n"
     return {
-        _dock_options(): File.content(options.encode()),
+        _options("dock.json"): File.content(options.encode()),
         Setting(DOCK, "dock-position"): "'BOTTOM'",
         Setting(DOCK, "extend-height"): "false",
         Setting(DOCK, "show-apps-at-top"): "true",
@@ -188,10 +193,17 @@ def _folder_menu() -> tuple[File, State]:
     return File(path), File.content(code.encode())
 
 
-def icons(folders: str | None = None) -> Changes:
+def style_choice() -> str:
+    current = _option("icones.json", "estilo")
+    return current if current in ICON_STYLES else "padrao"
+
+
+def icons(folders: str | None = None, style: str | None = None) -> Changes:
     menu, code = _folder_menu()
+    options = json.dumps({"estilo": style or style_choice()}) + "\n"
     return {
         menu: code,
+        _options("icones.json"): File.content(options.encode()),
         _icon_theme(): f"{ICONS_VERSION} {FOLDERS[folders or folder_choice()]}",
         Setting(INTERFACE, "icon-theme"): f"'{ICONS}{'-dark' if _dark() else '-light'}'",
     }
@@ -207,6 +219,7 @@ NOTICES = {
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
-    "icones": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
+    "icones": "O estilo tingido só funciona com a barra superior ligada. "
+              "Na primeira vez, baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
               "Para personalizar pastas pelo botão direito, feche e abra o Arquivos.",
 }

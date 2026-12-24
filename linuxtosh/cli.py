@@ -6,8 +6,8 @@ from functools import partial
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, SPEEDS,
-                               Changes, accent, accent_choice, dock, dock_size, icons, windows)
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, RADII,
+                               SPEEDS, Changes, accent, accent_choice, dock, dock_size, icons, windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -82,6 +82,7 @@ def main(argv: list[str]) -> int:
         command.add_argument("--canto", type=int, choices=RADII, help="canto das janelas, em px; sem isto, mantém o atual")
         command.add_argument("--destaque", choices=ACCENTS, help="cor de destaque; sem isto, mantém a atual")
         command.add_argument("--pastas", choices=FOLDERS, help="cor das pastas; sem isto, mantém a atual")
+        command.add_argument("--estilo", choices=ICON_STYLES, help="estilo dos ícones; sem isto, mantém o atual")
         command.add_argument("--aumento", choices=MAGNIFY, help="aumento dos ícones do dock ao passar o mouse")
         command.add_argument("--velocidade", choices=SPEEDS, help="velocidade da animação do aumento")
         command.add_argument("--tamanho", type=int, choices=DOCK_SIZES, metavar=f"{DOCK_SIZES[0]}-{DOCK_SIZES[-1]}",
@@ -90,7 +91,7 @@ def main(argv: list[str]) -> int:
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
     options = parser.parse_args(argv[1:])
-    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones"), ("aumento", "dock"),
+    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones"), ("estilo", "icones"), ("aumento", "dock"),
                            ("tamanho", "dock"), ("velocidade", "dock")):
         if getattr(options, option, None) and module not in options.modules:
             parser.error(f"--{option} só vale com o módulo {module}")
@@ -105,7 +106,7 @@ def main(argv: list[str]) -> int:
     if "janelas" in modules:
         modules["janelas"] = partial(windows, options.canto)
     if "icones" in modules:
-        modules["icones"] = partial(icons, options.pastas)
+        modules["icones"] = partial(icons, options.pastas, options.estilo)
     try:
         applied = {entry.module for entry in engine.registry.load().values()}
         if "cor" in modules:

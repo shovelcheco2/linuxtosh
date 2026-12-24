@@ -9,8 +9,8 @@ import pytest
 from linuxtosh.cli import main
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
-from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _dock_options, dock, dock_size, folder_choice, font,
-                               icons, magnify_choice, speed_choice, window_radius, windows)
+from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, dock, dock_size, folder_choice, font,
+                               icons, magnify_choice, speed_choice, style_choice, window_radius, windows)
 
 
 @pytest.fixture(autouse=True)
@@ -155,7 +155,7 @@ def test_files_icon_follows_folder_color_and_old_install_is_repainted(engine):
 
 
 def test_magnify_is_remembered_and_broken_file_is_ignored(engine):
-    options = _dock_options()
+    options = _options("dock.json")
     for choice in ("grande", "desligado"):
         engine.apply("dock", {options: dock(choice)[options]})
         assert magnify_choice() == choice
@@ -191,3 +191,9 @@ def test_custom_folders_have_every_icon_and_leave_with_the_module(engine):
         assert FOLDERS["rosa"] in file.read()
     assert engine.restore().complete
     assert not os.path.exists(menu)
+
+
+def test_icon_style_is_kept_when_only_the_folders_change(engine):
+    engine.apply("icones", icons(style="tingido"))
+    engine.apply("icones", icons("verde"))
+    assert (folder_choice(), style_choice()) == ("verde", "tingido")

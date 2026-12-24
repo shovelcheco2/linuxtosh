@@ -13,9 +13,9 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import File, IconTheme, ShellExtension, Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, SPEEDS,
-                               accent, accent_choice, dock, dock_size, folder_choice, icons, magnify_choice,
-                               speed_choice, window_radius, windows)
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, RADII,
+                               SPEEDS, accent, accent_choice, dock, dock_size, folder_choice, icons, magnify_choice,
+                               speed_choice, style_choice, window_radius, windows)
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
@@ -31,6 +31,7 @@ TITLES = {
 }
 RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
+STYLE_NAMES = {"padrao": "Padrão", "tingido": "Tingido"}
 SPEED_NAMES = {"lenta": "Lenta", "normal": "Normal", "rapida": "Rápida"}
 
 LABELS = {
@@ -91,6 +92,8 @@ class Window(Adw.ApplicationWindow):
                 self.accent = self._choice(looks, row, "Cor", [name.capitalize() for name in ACCENTS])
             elif module == "icones":
                 self.folders = self._choice(looks, row, "Cor das pastas", [name.capitalize() for name in FOLDERS])
+                self.style = self._choice(looks, row, "Estilo dos ícones", [STYLE_NAMES[name] for name in ICON_STYLES])
+                self.style.set_subtitle("No dock e na tela de aplicativos")
             elif module == "dock":
                 self.size = Adw.SpinRow.new_with_range(DOCK_SIZES[0], DOCK_SIZES[-1], 2)
                 self.size.set_title("Tamanho dos ícones")
@@ -140,6 +143,7 @@ class Window(Adw.ApplicationWindow):
             self.radius.set_selected(RADII.index(window_radius()))
             self.accent.set_selected(list(ACCENTS).index(accent_choice() if "cor" in self.applied else "azul"))
             self.folders.set_selected(list(FOLDERS).index(folder_choice()))
+            self.style.set_selected(ICON_STYLES.index(style_choice()))
             self.size.set_value(dock_size() if "dock" in self.applied else DOCK_SIZE)
             self.magnify.set_selected(list(MAGNIFY).index(magnify_choice()))
             self.speed.set_selected(list(SPEEDS).index(speed_choice()))
@@ -156,7 +160,7 @@ class Window(Adw.ApplicationWindow):
         if module == "cor":
             return partial(accent, list(ACCENTS)[self.accent.get_selected()])
         if module == "icones":
-            return partial(icons, list(FOLDERS)[self.folders.get_selected()])
+            return partial(icons, list(FOLDERS)[self.folders.get_selected()], ICON_STYLES[self.style.get_selected()])
         if module == "dock":
             return partial(dock, list(MAGNIFY)[self.magnify.get_selected()], int(self.size.get_value()),
                            list(SPEEDS)[self.speed.get_selected()])
