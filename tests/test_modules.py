@@ -407,12 +407,12 @@ def test_every_extension_script_is_installed():
     assert set(os.listdir(source)) <= installed
 
 
-def test_dock_size_is_kept_when_only_the_magnify_changes(engine):
+def test_dock_size_is_kept_when_only_the_magnify_changes():
     if DOCK not in subprocess.check_output(["gsettings", "list-schemas"], text=True):
         pytest.skip("sem o dock do Ubuntu")
     assert main(["linuxtosh", "aplicar", "dock", "--tamanho", "32", "--velocidade", "lenta"]) == 0
     assert main(["linuxtosh", "aplicar", "dock", "--aumento", "grande"]) == 0
-    assert (dock_size(), magnify_choice(), speed_choice()) == (32, "grande", "lenta")
+    assert (dock_size({"dock"}), magnify_choice(), speed_choice()) == (32, "grande", "lenta")
 
 
 def test_custom_folders_have_every_icon_and_leave_with_the_module(engine):

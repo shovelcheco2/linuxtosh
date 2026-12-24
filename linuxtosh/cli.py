@@ -6,9 +6,9 @@ from functools import partial
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
+from linuxtosh.modules import (ACCENTS, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                RADII, SPEEDS, Changes, accent, accent_choice, bar, dock, dock_size, firefox, icons,
-                               windows)
+                               restore as restore_modules, restored_modules, windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -59,7 +59,7 @@ def apply(engine: Engine, modules: Modules) -> int:
 
 
 def restore(engine: Engine, module: str | None, force: bool) -> int:
-    report = engine.restore(module, (lambda target: True) if force else ask)
+    report = restore_modules(engine, module, (lambda target: True) if force else ask)
     for target in report.restored:
         print(f"Restaurado: {target}")
     for target in report.kept:
@@ -70,6 +70,8 @@ def restore(engine: Engine, module: str | None, force: bool) -> int:
         print("Para voltar tudo ao original: linuxtosh restaurar --forcar", file=sys.stderr)
     if report.complete and not report.restored:
         print("Nada para restaurar.")
+    if report.restored and module is None:
+        print("Suas escolhas ficaram guardadas. Para voltar a elas: linuxtosh reaplicar")
     return 0 if report.complete else 1
 
 
@@ -91,6 +93,7 @@ def main(argv: list[str]) -> int:
         command.add_argument("--vidro", choices=GLASS,
                              help="fundo da barra, dos menus, da Central e, com o módulo dock, do dock; "
                                   "sem isto, mantém o atual")
+    commands.add_parser("reaplicar", help="volta ao que estava aplicado antes de restaurar")
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
@@ -117,16 +120,21 @@ def main(argv: list[str]) -> int:
         modules["icones"] = partial(icons, options.pastas, options.estilo)
     try:
         applied = {entry.module for entry in engine.registry.load().values()}
+        if options.command == "reaplicar":
+            modules = {name: MODULES[name] for name in restored_modules(engine)}
+            if not modules:
+                print("Nada para reaplicar.")
         if "cor" in modules:
-            modules["cor"] = partial(accent, options.destaque or (accent_choice() if "cor" in applied else "azul"))
+            modules["cor"] = partial(accent, getattr(options, "destaque", None) or accent_choice(applied))
         if "dock" in modules:
-            size = options.tamanho or (dock_size() if "dock" in applied else DOCK_SIZE)
-            modules["dock"] = partial(dock, options.aumento, size, options.velocidade, options.vidro)
+            modules["dock"] = partial(dock, getattr(options, "aumento", None),
+                                      getattr(options, "tamanho", None) or dock_size(applied),
+                                      getattr(options, "velocidade", None), getattr(options, "vidro", None))
         if options.command == "estado":
             return show_status(engine)
         if options.command == "previa":
             return preview(engine, modules)
-        if options.command == "aplicar":
+        if options.command in ("aplicar", "reaplicar"):
             return apply(engine, modules)
         return restore(engine, options.modulo, options.forcar)
     except (RegistryError, ApplyError, TargetError) as error:

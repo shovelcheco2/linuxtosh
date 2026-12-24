@@ -4,7 +4,7 @@ import glob
 import json
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Container
 
 import gi
 
@@ -12,9 +12,10 @@ gi.require_version("Pango", "1.0")
 
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
+from linuxtosh.core import memory
 from linuxtosh.core.browsers import browser_profiles
 from linuxtosh.core.cursors import NAME as CURSORS, VERSION as CURSORS_VERSION
-from linuxtosh.core.engine import State
+from linuxtosh.core.engine import Engine, RestoreReport, State
 from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
 from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem, Setting,
@@ -108,25 +109,35 @@ def _option(name: str, option: str) -> str | int | None:
         return None
 
 
-def _dock_choice(option: str, choices: dict[str, int], default: str) -> str:
+def _remembered(option: str, allowed: Container[str | int], default: str | int) -> str | int:
+    """A opção que valia antes da última restauração."""
+    choice = memory.load().choices.get(option)
+    return choice if choice in allowed else default
+
+
+def _dock_choice(option: str, choices: dict[str, int], remembered: str, default: str) -> str:
     current = _option("dock.json", option)
-    return next((name for name, value in choices.items() if value == current), default)
+    return next((name for name, value in choices.items() if value == current),
+                None) or _remembered(remembered, choices, default)
 
 
 def magnify_choice() -> str:
-    return _dock_choice("aumento", MAGNIFY, "minimo")
+    return _dock_choice("aumento", MAGNIFY, "aumento", "minimo")
 
 
 def speed_choice() -> str:
-    return _dock_choice("duracao", SPEEDS, "normal")
+    return _dock_choice("duracao", SPEEDS, "velocidade", "normal")
 
 
 def glass_choice() -> str:
     current = _option("vidro.json", "vidro")
-    return current if current in GLASS else "quase"
+    return current if current in GLASS else _remembered("vidro", GLASS, "quase")
 
 
-def dock_size() -> int:
+def dock_size(applied: Container[str]) -> int:
+    # Com o módulo desligado, o valor em uso é o do sistema, não uma escolha feita aqui.
+    if "dock" not in applied:
+        return _remembered("tamanho", DOCK_SIZES, DOCK_SIZE)
     return int(Setting(DOCK, "dash-max-icon-size").read() or DOCK_SIZE)
 
 
@@ -154,11 +165,11 @@ def _theme_file() -> File:
 
 
 def window_radius() -> int:
-    """O canto do tema aplicado ou, sem ele, o padrão."""
+    """O canto do tema aplicado ou, sem ele, o último usado."""
     state = _theme_file().read() or {}
     found = RADIUS.search(base64.b64decode(state.get("conteudo", "")))
     radius = int(found[0]) if found else 0
-    return radius if radius in RADII else RADII[0]
+    return radius if radius in RADII else _remembered("canto", RADII, RADII[0])
 
 
 def _themed(folder: str, name: str, source: str, radius: int | None) -> Changes:
@@ -377,7 +388,9 @@ def _dark() -> bool:
     return Gio.Settings.new(INTERFACE).get_string("color-scheme") == "prefer-dark"
 
 
-def accent_choice() -> str:
+def accent_choice(applied: Container[str]) -> str:
+    if "cor" not in applied:
+        return _remembered("destaque", ACCENTS, "azul")
     current = Gio.Settings.new(INTERFACE).get_string("accent-color")
     return next((name for name, (value, _) in ACCENTS.items() if value == current), "azul")
 
@@ -399,7 +412,7 @@ def _icon_theme() -> IconTheme:
 def folder_choice() -> str:
     state = _icon_theme().read()
     color = state.split()[1] if state else ""
-    return next((name for name, value in FOLDERS.items() if value == color), "claro")
+    return next((name for name, value in FOLDERS.items() if value == color), None) or _remembered("pastas", FOLDERS, "claro")
 
 
 def _folder_menu() -> tuple[File, State]:
@@ -412,7 +425,7 @@ def _folder_menu() -> tuple[File, State]:
 
 def style_choice() -> str:
     current = _option("icones.json", "estilo")
-    return current if current in ICON_STYLES else "padrao"
+    return current if current in ICON_STYLES else _remembered("estilo", ICON_STYLES, "padrao")
 
 
 def icons(folders: str | None = None, style: str | None = None) -> Changes:
@@ -438,6 +451,46 @@ MODULES: dict[str, Callable[[], Changes]] = {
     "cor": accent, "icones": icons, "seta": pointer, "firefox": firefox, "navegadores": browsers,
     "editores": editors,
 }
+
+
+def restore(engine: Engine, module: str | None = None,
+            overwrite: Callable[[Target], bool] = lambda target: False) -> RestoreReport:
+    """Desfaz e guarda o que estava em uso. Se não for possível guardar, nada é desfeito."""
+    entries = engine.registry.load()
+    if not entries:
+        return RestoreReport()
+    saved = memory.load()
+    applied = {entry.module for entry in entries.values()}
+    if module is None:
+        kept = saved.modules if saved.partial else []
+        saved.modules = [name for name in MODULES if name in applied or name in kept]
+    elif not saved.partial:
+        saved.modules = [name for name in saved.modules if name != module]
+    choices = {"canto": window_radius(), "destaque": accent_choice(applied), "pastas": folder_choice(),
+               "estilo": style_choice(), "vidro": glass_choice(), "tamanho": dock_size(applied),
+               "aumento": magnify_choice(), "velocidade": speed_choice()}
+    if saved.partial:
+        # Estes dois leem o sistema: se a tentativa anterior já os desfez, vale o que ela guardou.
+        for option, target in (("destaque", Setting(INTERFACE, "accent-color")),
+                               ("tamanho", Setting(DOCK, "dash-max-icon-size"))):
+            if target not in entries:
+                choices[option] = saved.choices.get(option, choices[option])
+    saved.choices = choices
+    if module is None:
+        saved.partial = True
+    memory.save(saved)
+    report = engine.restore(module, overwrite)
+    if saved.partial and not engine.registry.load():
+        saved.partial = False
+        memory.save(saved)
+    return report
+
+
+def restored_modules(engine: Engine) -> list[str]:
+    """Os módulos que a última restauração completa desligou e que ainda não voltaram."""
+    applied = {entry.module for entry in engine.registry.load().values()}
+    return [name for name in MODULES if name in memory.load().modules and name not in applied]
+
 
 # Canto das janelas de cada estilo; o resto é igual nos três e fica em PRESET.
 PRESETS = {"Golden Gate": 16, "Tahoe": 26, "Clássico": 10}

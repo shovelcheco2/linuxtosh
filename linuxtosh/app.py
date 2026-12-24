@@ -16,10 +16,10 @@ from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprin
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem,
                                     ShellExtension, Target, TargetError)
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
+from linuxtosh.modules import (ACCENTS, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
-                               firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, speed_choice,
-                               style_choice, window_radius, windows)
+                               firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, restore,
+                               restored_modules, speed_choice, style_choice, window_radius, windows)
 from linuxtosh.suggestions import Suggestions, read_machine, suggest
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
@@ -164,6 +164,11 @@ class Window(Adw.ApplicationWindow):
         ideas.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
         ideas.connect("activated", lambda _row: self.show_suggestions())
         ready.add(ideas)
+        self.again = Adw.ActionRow(title="Reaplicar minhas escolhas", activatable=True,
+                                   subtitle="Volta ao que estava antes de restaurar")
+        self.again.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        self.again.connect("activated", self._on_again)
+        ready.add(self.again)
         self.page = Adw.PreferencesPage()
         self.page.add(ready)
         for module, (title, subtitle) in TITLES.items():
@@ -229,11 +234,12 @@ class Window(Adw.ApplicationWindow):
             self.applied = {entry.module for target, entry in entries.items()
                             if fingerprint(target.read()) in entry.written}
             self.undo.set_sensitive(bool(entries))
+            self.again.set_visible(bool(restored_modules(self.engine)))
             self.radius.set_selected(RADII.index(window_radius()))
-            self.accent.set_selected(list(ACCENTS).index(accent_choice() if "cor" in self.applied else "azul"))
+            self.accent.set_selected(list(ACCENTS).index(accent_choice(self.applied)))
             self.folders.set_selected(list(FOLDERS).index(folder_choice()))
             self.style.set_selected(ICON_STYLES.index(style_choice()))
-            self.size.set_value(dock_size() if "dock" in self.applied else DOCK_SIZE)
+            self.size.set_value(dock_size(self.applied))
             self.magnify.set_selected(list(MAGNIFY).index(magnify_choice()))
             self.speed.set_selected(list(SPEEDS).index(speed_choice()))
             self.glass.set_selected(list(GLASS).index(glass_choice()))
@@ -372,6 +378,16 @@ class Window(Adw.ApplicationWindow):
         else:
             self.toasts.add_toast(Adw.Toast(title="Tudo já está como sugerido"))
 
+    def _on_again(self, _row: Adw.ActionRow) -> None:
+        # Descarta o que foi mexido na janela e ainda não foi aplicado.
+        self.reload()
+        self.loading = True
+        for module in restored_modules(self.engine):
+            self.switches[module].set_active(True)
+        self.loading = False
+        self._on_changed()
+        self._on_review(self.review)
+
     def _on_switch(self, row: Adw.SwitchRow | ModuleRow, _property: GObject.ParamSpec, module: str) -> None:
         # Os botões dos navegadores são desenhados pelo tema das janelas.
         if not self.loading and module == "navegadores" and row.get_active():
@@ -479,13 +495,14 @@ class Window(Adw.ApplicationWindow):
     def _restore(self, module: str | None, problems: list[str], force: bool = False) -> dict[str, str]:
         """Devolve os itens mantidos e o módulo de cada um."""
         entries = self.engine.registry.load()
-        report = self.engine.restore(module, lambda _target: force)
+        report = restore(self.engine, module, lambda _target: force)
         problems += [message for _, message in report.failed]
         return {label(target): entries[target].module for target in report.kept}
 
     def _on_restore_all(self, _row: Adw.ButtonRow) -> None:
         dialog = Adw.AlertDialog(heading="Restaurar tudo?",
-                                 body="Tudo o que o Linuxtosh aplicou volta a ser como era antes.")
+                                 body="Tudo o que o Linuxtosh aplicou volta a ser como era antes. "
+                                      "Suas escolhas ficam guardadas para reaplicar depois.")
         dialog.add_response("cancel", "Cancelar")
         dialog.add_response("restore", "Restaurar")
         dialog.set_response_appearance("restore", Adw.ResponseAppearance.DESTRUCTIVE)

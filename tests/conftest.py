@@ -28,6 +28,13 @@ bus.up()
 atexit.register(bus.stop)
 
 
+@pytest.fixture(autouse=True)
+def forget_choices():
+    yield
+    from linuxtosh.core import memory
+    memory.save(memory.Memory())
+
+
 @pytest.fixture
 def engine(tmp_path):
     from linuxtosh.core.engine import Engine
