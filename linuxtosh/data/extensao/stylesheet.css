@@ -1,6 +1,6 @@
 #panel.linuxtosh {
   height: 26px;
-  background-color: rgba(20, 20, 24, 0.38);
+  background-color: rgba(20, 20, 24, 0.16);
   box-shadow: none;
 }
 
@@ -14,8 +14,64 @@
   -minimum-hpadding: 5px;
 }
 
+#panel.linuxtosh .panel-button,
+#panel.linuxtosh .clock {
+  font-weight: normal;
+}
+
 #panel.linuxtosh .linuxtosh-app {
   font-weight: bold;
+}
+
+.linuxtosh-menu {
+  min-width: 232px;
+}
+
+.linuxtosh-menu .popup-menu-content {
+  padding: 6px;
+  border-radius: 14px;
+}
+
+.linuxtosh-menu .popup-menu-item {
+  min-height: 25px;
+  padding: 0 10px;
+  border-radius: 8px;
+}
+
+.linuxtosh-menu .popup-menu-item:focus,
+.linuxtosh-menu .popup-menu-item:hover {
+  background-color: -st-accent-color;
+  color: -st-accent-fg-color;
+}
+
+.linuxtosh-menu .popup-separator-menu-item {
+  min-height: 0;
+  padding: 5px 10px;
+}
+
+.linuxtosh-atalho {
+  font-size: 0.9em;
+  color: rgba(160, 160, 168, 1);
+}
+
+.linuxtosh-menu .popup-menu-item:focus .linuxtosh-atalho,
+.linuxtosh-menu .popup-menu-item:hover .linuxtosh-atalho {
+  color: inherit;
+}
+
+#dashtodockContainer.bottom.shrink #dash .dash-item-container {
+  margin: 0;
+}
+
+#dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app,
+#dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile,
+#dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps {
+  padding-left: 0;
+  padding-right: 0;
+}
+
+#dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-icon {
+  padding: 4px;
 }
 
 .linuxtosh-controle .quick-settings {

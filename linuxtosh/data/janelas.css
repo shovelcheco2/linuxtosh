@@ -52,17 +52,17 @@
 }
 
 .navigation-sidebar > row {
-  min-height: 30px;
+  min-height: 27px;
 }
 
 sidebar .navigation-sidebar > row > box {
-  min-height: 26px;
-  padding-top: 2px;
-  padding-bottom: 2px;
+  min-height: 25px;
+  padding-top: 1px;
+  padding-bottom: 1px;
 }
 
 windowcontrols {
-  border-spacing: 1px;
+  border-spacing: 0;
 }
 
 windowcontrols.start {
@@ -72,14 +72,14 @@ windowcontrols.start {
 windowcontrols > button.close,
 windowcontrols > button.minimize,
 windowcontrols > button.maximize {
-  min-width: 14px;
+  min-width: 12px;
   padding: 5px 4px;
 }
 
 windowcontrols > button.close > image,
 windowcontrols > button.minimize > image,
 windowcontrols > button.maximize > image {
-  -gtk-icon-size: 10px;
+  -gtk-icon-size: 8px;
   padding: 2px;
   border-radius: 100%;
   color: transparent;

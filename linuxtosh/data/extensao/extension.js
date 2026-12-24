@@ -1,5 +1,6 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Shell from 'gi://Shell';
 import St from 'gi://St';
@@ -15,9 +16,12 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 const UBUNTU_ICON = '/usr/share/icons/Yaru/scalable/places/start-here-symbolic.svg';
 const STORES = ['snap-store_snap-store.desktop', 'org.gnome.Software.desktop'];
 
+// Nestes, Ctrl+C e Ctrl+Z interrompem o que está rodando. O Herdr não se declara como terminal.
+const TERMINALS = ['herdr-app.desktop'];
+
 const SystemButton = GObject.registerClass(
 class SystemButton extends PanelMenu.Button {
-    _init(icon) {
+    _init(icon, focus) {
         super._init(0, 'Sistema');
         this.add_child(new St.Icon({gicon: icon, style_class: 'system-status-icon'}));
 
@@ -49,8 +53,7 @@ class SystemButton extends PanelMenu.Button {
             for (const [item, property] of [...this._power, ...this._session])
                 item.visible = system[property];
             this._powerSeparator.visible = this._power.some(([item]) => item.visible);
-            // Com o menu aberto o foco sai da janela.
-            this._app = Shell.WindowTracker.get_default().focus_app ?? global.display.focus_window?.get_application?.() ?? null;
+            this._app = focus.app;
             this._quit.label.text = this._app ? `Forçar encerrar ${this._app.get_name()}…` : 'Forçar encerrar';
             this._quit.setSensitive(this._app !== null);
         });
@@ -83,20 +86,54 @@ class SystemButton extends PanelMenu.Button {
     }
 });
 
-const AppName = GObject.registerClass(
-class AppName extends PanelMenu.Button {
-    _init() {
-        super._init(0, 'Aplicativo em uso', true);
-        this.reactive = false;
-        this._label = new St.Label({style_class: 'linuxtosh-app', y_align: Clutter.ActorAlign.CENTER});
-        this.add_child(this._label);
-        const tracker = Shell.WindowTracker.get_default();
-        tracker.connectObject('notify::focus-app', () => this._update(tracker), this);
-        this._update(tracker);
+// Com um menu aberto o foco sai da janela; aqui fica a última que o teve.
+class Focus {
+    constructor(changed) {
+        this._changed = changed;
+        global.display.connectObject('notify::focus-window', () => this._update(), this);
+        Shell.WindowTracker.get_default().connectObject('notify::focus-app', () => this._update(), this);
+        this._update();
     }
 
-    _update(tracker) {
-        this._label.text = tracker.focus_app?.get_name() ?? '';
+    _update() {
+        if (Main.modalCount > 0)
+            return;
+        this.window = global.display.focus_window;
+        this.app = Shell.WindowTracker.get_default().focus_app;
+        this._changed();
+    }
+
+    windows() {
+        return this.app?.get_windows().filter(window => !window.skip_taskbar) ?? [];
+    }
+
+    isTerminal() {
+        const categories = this.app?.get_app_info()?.get_categories() ?? '';
+        return categories.split(';').includes('TerminalEmulator') || TERMINALS.includes(this.app?.get_id());
+    }
+
+    destroy() {
+        global.display.disconnectObject(this);
+        Shell.WindowTracker.get_default().disconnectObject(this);
+    }
+}
+
+const AppMenu = GObject.registerClass(
+class AppMenu extends PanelMenu.Button {
+    _init(title, fill) {
+        super._init(0, title);
+        this.label = new St.Label({text: title, y_align: Clutter.ActorAlign.CENTER});
+        this.add_child(this.label);
+
+        // O Shell se recusa a abrir um menu vazio, por isso ele é montado antes, e não ao abrir.
+        const {open} = this.menu;
+        this.menu.open = (...options) => {
+            if (!this.menu.isOpen) {
+                this.menu.removeAll();
+                fill(this.menu);
+            }
+            open.apply(this.menu, options);
+        };
     }
 });
 
@@ -113,10 +150,126 @@ export default class LinuxtoshExtension extends Extension {
         Main.sessionMode.connectObject('updated', () => this._arrange(), this);
         this._arrange();
 
-        this._system = new SystemButton(this._icon());
-        this._appName = new AppName();
-        panel.addToStatusArea(`${this.uuid}-sistema`, this._system, 0, 'left');
-        panel.addToStatusArea(`${this.uuid}-app`, this._appName, 1, 'left');
+        this._menus = [
+            new AppMenu('', menu => this._fillApp(menu)),
+            new AppMenu('Arquivo', menu => this._fillFile(menu)),
+            new AppMenu('Editar', menu => this._fillEdit(menu)),
+            new AppMenu('Janela', menu => this._fillWindow(menu)),
+        ];
+        this._menus[0].label.add_style_class_name('linuxtosh-app');
+        this._focus = new Focus(() => this._showApp());
+        // As teclas enviadas logo depois de criar o teclado se perdem.
+        this._keyboard = Clutter.get_default_backend().get_default_seat()
+            .create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
+        this._system = new SystemButton(this._icon(), this._focus);
+        for (const [index, button] of [this._system, ...this._menus].entries()) {
+            button.menu.actor.add_style_class_name('linuxtosh-menu');
+            panel.addToStatusArea(`${this.uuid}-${index}`, button, index, 'left');
+        }
+        this._showApp();
+
+        // Outras extensões põem ícones depois ou devolvem o relógio ao começo da caixa.
+        panel._rightBox.connectObject('child-added', () => this._queueClock(), this);
+    }
+
+    _showApp() {
+        const {app} = this._focus ?? {};
+        this._menus[0].label.text = app?.get_name() ?? '';
+        for (const button of this._menus)
+            button.container.visible = Boolean(app);
+    }
+
+    _fillApp(menu) {
+        const {app} = this._focus;
+        const name = app.get_name();
+        if (app.action_group?.has_action('app.preferences')) {
+            menu.addAction('Ajustes…', () => app.action_group.activate_action('app.preferences', null));
+            menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        }
+        menu.addAction(`Ocultar ${name}`, () => this._focus.windows().forEach(window => window.minimize()));
+        menu.addAction('Ocultar outros', () => {
+            const own = this._focus.windows();
+            for (const actor of global.get_window_actors()) {
+                const window = actor.meta_window;
+                if (!own.includes(window) && window.can_minimize() && window.located_on_workspace(global.workspace_manager.get_active_workspace()))
+                    window.minimize();
+            }
+        });
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        menu.addAction(`Encerrar ${name}`, () => app.request_quit());
+    }
+
+    _fillFile(menu) {
+        const {app, window} = this._focus;
+        const open = menu.addAction('Nova janela', () => app.open_new_window(-1));
+        open.setSensitive(app.can_open_new_window());
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        const close = menu.addAction('Fechar janela', () => window.delete(global.get_current_time()));
+        close.setSensitive(Boolean(window?.can_close()));
+    }
+
+    _fillEdit(menu) {
+        const {KEY_Control_L: ctrl, KEY_Shift_L: shift} = Clutter;
+        if (this._focus.isTerminal()) {
+            this._addKeys(menu, 'Copiar', [ctrl, shift, Clutter.KEY_c]);
+            this._addKeys(menu, 'Colar', [ctrl, shift, Clutter.KEY_v]);
+            return;
+        }
+        this._addKeys(menu, 'Desfazer', [ctrl, Clutter.KEY_z]);
+        this._addKeys(menu, 'Refazer', [ctrl, shift, Clutter.KEY_z]);
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        this._addKeys(menu, 'Recortar', [ctrl, Clutter.KEY_x]);
+        this._addKeys(menu, 'Copiar', [ctrl, Clutter.KEY_c]);
+        this._addKeys(menu, 'Colar', [ctrl, Clutter.KEY_v]);
+        this._addKeys(menu, 'Selecionar tudo', [ctrl, Clutter.KEY_a]);
+    }
+
+    _addKeys(menu, title, keys) {
+        const {window} = this._focus;
+        const item = menu.addAction(title, () => {
+            // Só depois de o menu fechar as teclas chegam à janela.
+            this._keysTimeout = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 250, () => {
+                this._keysTimeout = 0;
+                if (Main.modalCount === 0 && window && global.display.focus_window === window)
+                    this._press(keys);
+                return GLib.SOURCE_REMOVE;
+            });
+        });
+        const names = {[Clutter.KEY_Control_L]: 'Ctrl', [Clutter.KEY_Shift_L]: 'Shift'};
+        const text = keys.map(key => names[key] ?? String.fromCharCode(key).toUpperCase()).join('+');
+        item.add_child(new St.Label({text, style_class: 'linuxtosh-atalho', x_expand: true,
+            x_align: Clutter.ActorAlign.END, y_align: Clutter.ActorAlign.CENTER}));
+    }
+
+    _press(keys) {
+        const time = GLib.get_monotonic_time();
+        for (const key of keys)
+            this._keyboard.notify_keyval(time, key, Clutter.KeyState.PRESSED);
+        for (const key of keys.toReversed())
+            this._keyboard.notify_keyval(time, key, Clutter.KeyState.RELEASED);
+    }
+
+    _fillWindow(menu) {
+        const {window} = this._focus;
+        menu.addAction('Minimizar', () => window.minimize()).setSensitive(Boolean(window?.can_minimize()));
+        const zoom = window?.is_maximized() ? 'Restaurar tamanho' : 'Maximizar';
+        menu.addAction(zoom, () => window.is_maximized() ? window.unmaximize() : window.maximize())
+            .setSensitive(Boolean(window?.can_maximize()));
+        menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        for (const other of this._focus.windows()) {
+            const item = menu.addAction(other.title ?? '', () => Main.activateWindow(other));
+            item.setOrnament(other === window ? PopupMenu.Ornament.CHECK : PopupMenu.Ornament.NONE);
+        }
+    }
+
+    _queueClock() {
+        this._clockIdle ||= GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
+            this._clockIdle = 0;
+            // Mudar só a ordem não emite child-added, então não há disputa com quem escuta esse sinal.
+            if (this._clock.get_parent() === Main.panel._rightBox)
+                Main.panel._rightBox.set_child_above_sibling(this._clock, null);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     // Pelo caminho, porque o nome start-here muda de desenho conforme o tema de ícones.
@@ -130,14 +283,22 @@ export default class LinuxtoshExtension extends Extension {
         this._clock.get_parent()?.remove_child(this._clock);
         Main.panel._rightBox.add_child(this._clock);
         this._activities.hide();
+        this._queueClock();
     }
 
     disable() {
         const {panel} = Main;
         Main.sessionMode.disconnectObject(this);
-        this._system.destroy();
-        this._appName.destroy();
-        this._system = this._appName = null;
+        panel._rightBox.disconnectObject(this);
+        for (const source of [this._clockIdle, this._keysTimeout]) {
+            if (source)
+                GLib.source_remove(source);
+        }
+        this._clockIdle = this._keysTimeout = 0;
+        this._focus.destroy();
+        for (const button of [this._system, ...this._menus])
+            button.destroy();
+        this._system = this._menus = this._focus = this._keyboard = null;
 
         this._activities = this._clock = null;
         panel._updatePanel();
