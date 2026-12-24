@@ -212,6 +212,49 @@ class JsonKey:
         return {"tipo": "json", "caminho": self.path, "chaves": list(self.keys), "perfil": self.profile}
 
 
+@dataclass(frozen=True)
+class JsonListItem:
+    """Um item de uma lista do JSON: os outros podem mudar à vontade entre aplicar e restaurar."""
+    path: str
+    key: str
+    item: str
+    profile: str
+
+    def __str__(self) -> str:
+        return f"{self.path} {self.key}: {self.item}"
+
+    def _load(self) -> tuple[dict, list]:
+        data = JsonKey(self.path, (self.key,), self.profile)._load() if os.path.exists(self.path) else {}
+        items = data.get(self.key) or []
+        if not isinstance(items, list):
+            raise TargetError(f"{self}: o arquivo não tem o formato esperado")
+        return data, items
+
+    def read(self) -> str | None:
+        return "ligado" if self.item in self._load()[1] else None
+
+    def normalize(self, state: str | None) -> str | None:
+        return state
+
+    def write(self, state: str | None) -> None:
+        if JsonKey(self.path, (self.key,), self.profile).in_use():
+            raise TargetError(f"{self}: o programa está aberto. Feche-o e tente de novo")
+        data, items = self._load()
+        items = [item for item in items if item != self.item] + ([self.item] if state else [])
+        data[self.key] = items
+        if not items:
+            del data[self.key]
+        file = File(os.path.realpath(self.path))
+        mode = (file.read() or {}).get("modo", 0o644)
+        file.write(File.content(json.dumps(data, ensure_ascii=False, indent=2).encode(), mode))
+
+    def missing_parents(self) -> list[str]:
+        return []
+
+    def to_dict(self) -> dict:
+        return {"tipo": "item-json", "caminho": self.path, "chave": self.key, "item": self.item, "perfil": self.profile}
+
+
 JSON_TOKEN = re.compile(r'(?P<ignored>[\s\ufeff]+|//[^\r\n]*|/\*.*?\*/)|"(?:[^"\\]|\\.)*"|[{}\[\],:]|[^\s{}\[\],:"/]+',
                         re.DOTALL)
 
@@ -341,7 +384,7 @@ class ShellExtension:
         return {"tipo": "extensao", "uuid": self.uuid}
 
 
-Target = Setting | File | JsonKey | CommentedJsonKey | ShellExtension | IconTheme | CursorTheme
+Target = Setting | File | JsonKey | JsonListItem | CommentedJsonKey | ShellExtension | IconTheme | CursorTheme
 
 
 def from_dict(data: dict) -> Target:
@@ -351,6 +394,8 @@ def from_dict(data: dict) -> Target:
         return File(data["caminho"])
     if data["tipo"] == "json":
         return JsonKey(data["caminho"], tuple(data["chaves"]), data["perfil"])
+    if data["tipo"] == "item-json":
+        return JsonListItem(data["caminho"], data["chave"], data["item"], data["perfil"])
     if data["tipo"] == "json-comentado":
         return CommentedJsonKey(data["caminho"], data["chave"])
     if data["tipo"] == "extensao":

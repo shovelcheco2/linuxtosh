@@ -76,3 +76,16 @@ headerbar > box.left,
 .titlebar > box.left { margin-left: 7px; }
 headerbar > box.right,
 .titlebar > box.right { margin-right: 7px; }
+
+/* O Chromium e o Electron desenham a própria barra e marcam cada parte com esta classe. A folga evita o círculo cortado. */
+headerbar.chromium.titlebar { padding-left: @MARGEM@px; }
+headerbar.chromium button.chromium.titlebutton.close,
+headerbar.chromium button.chromium.titlebutton.minimize,
+headerbar.chromium button.chromium.titlebutton.maximize {
+  min-width: @CIRCULO@px;
+  min-height: @CIRCULO@px;
+  margin: 0;
+  padding: @FOLGA@px;
+  background-clip: content-box;
+  box-shadow: none;
+}

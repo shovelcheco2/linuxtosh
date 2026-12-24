@@ -14,7 +14,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, ShellExtension, Target,
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem, ShellExtension, Target,
                                     TargetError)
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
@@ -68,7 +68,7 @@ LABELS = {
 
 
 def label(target: Target) -> str:
-    if isinstance(target, (JsonKey, CommentedJsonKey)):
+    if isinstance(target, (JsonKey, JsonListItem, CommentedJsonKey)):
         return str(target).replace(GLib.get_home_dir(), "~", 1)
     if isinstance(target, File):
         return target.path.replace(GLib.get_home_dir(), "~", 1)

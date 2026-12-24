@@ -1,0 +1,72 @@
+/* Linuxtosh: botões de janela à esquerda. Só vale no Linux; Mac, Windows e celular ignoram este arquivo. */
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl, .is-fullscreen) {
+  --frame-left-space: calc(80px - var(--frame-ribbon-left));
+  --frame-right-space: 0px;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right {
+  left: 0;
+  right: auto;
+  gap: 8px;
+  padding: 0 14px;
+  background: none;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-left {
+  display: none;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right .titlebar-button {
+  width: 12px;
+  height: 12px;
+  margin: auto 0;
+  padding: 0;
+  justify-content: center;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  background: rgba(128, 128, 128, 0.4);
+  color: transparent;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right svg {
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: none;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right:hover .titlebar-button {
+  color: rgba(0, 0, 0, 0.65);
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right .mod-close {
+  order: -1;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl):is(.is-focused, :has(.titlebar-button-container.mod-right:hover)) .titlebar-button-container.mod-right .mod-close {
+  background: #ff5f57;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl):is(.is-focused, :has(.titlebar-button-container.mod-right:hover)) .titlebar-button-container.mod-right .mod-minimize {
+  background: #febc2e;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl):is(.is-focused, :has(.titlebar-button-container.mod-right:hover)) .titlebar-button-container.mod-right .mod-maximize {
+  background: #28c840;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .titlebar-button-container.mod-right .titlebar-button:active {
+  filter: brightness(0.8);
+}
+
+/* Com a faixa de ícones fixa, o Obsidian põe o botão da barra lateral na linha das abas, como no Mac. */
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .workspace-ribbon.mod-primary {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+}
+
+body.mod-linux.is-hidden-frameless:not(.mod-system-rtl) .workspace {
+  padding-left: var(--ribbon-width);
+}

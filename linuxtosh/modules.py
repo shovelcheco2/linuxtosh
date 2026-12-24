@@ -16,8 +16,8 @@ from linuxtosh.core.cursors import NAME as CURSORS, VERSION as CURSORS_VERSION
 from linuxtosh.core.engine import State
 from linuxtosh.core.folders import FOLDERS, SYMBOLS
 from linuxtosh.core.icons import NAME as ICONS, VERSION as ICONS_VERSION
-from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, Setting, ShellExtension,
-                                    Target, TargetError)
+from linuxtosh.core.targets import (CommentedJsonKey, CursorTheme, File, IconTheme, JsonKey, JsonListItem, Setting,
+                                    ShellExtension, Target, TargetError)
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -194,8 +194,18 @@ def _flatpak_theme() -> Changes:
 def windows(radius: int | None = None) -> Changes:
     folder = os.path.dirname(_theme_file().path)
     gtk3 = os.path.join(GLib.get_user_config_dir(), "gtk-3.0")
-    return {**_themed(folder, "gtk.css", "janelas.css", radius),
-            **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius), **_flatpak_theme()}
+    changes = {**_themed(folder, "gtk.css", "janelas.css", radius),
+               **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius), **_flatpak_theme()}
+    # O Chromium aplica o tamanho do texto do GNOME à barra inteira e separa os botões por 6 px.
+    scale = float(Setting(INTERFACE, "text-scaling-factor").read() or 1)
+    circle, center = 12 / scale, 20 / scale
+    button = max(round(center - 6), circle)
+    theme = File(os.path.join(gtk3, "linuxtosh.css"))
+    css = base64.b64decode(changes[theme]["conteudo"])
+    for mark, size in ((b"@CIRCULO@", circle), (b"@FOLGA@", (button - circle) / 2), (b"@MARGEM@", center - button / 2)):
+        css = css.replace(mark, b"%.2f" % size)
+    changes[theme] = File.content(css)
+    return changes
 
 
 def firefox_profiles() -> list[str]:
@@ -266,13 +276,30 @@ def firefox(radius: int | None = None) -> Changes:
     return changes
 
 
+def _obsidian(folder: str) -> Changes:
+    path = os.path.join(folder, "obsidian.json")
+    vaults = JsonKey(path, ("vaults",), folder).read()
+    if vaults is None:
+        return {}
+    with open(os.path.join(DATA, "obsidian.css"), "rb") as file:
+        css = File.content(file.read())
+    changes: Changes = {}
+    for vault in json.loads(vaults).values():
+        # A pasta de configuração pode ter outro nome; workspace.json é a dela no computador.
+        for workspace in sorted(glob.glob(os.path.join(glob.escape(vault["path"]), ".*", "workspace.json"))):
+            config = os.path.dirname(workspace)
+            changes[File(os.path.join(config, "snippets", "linuxtosh.css"))] = css
+            appearance = os.path.join(config, "appearance.json")
+            changes[JsonListItem(appearance, "enabledCssSnippets", "linuxtosh", folder)] = "ligado"
+    # Os botões do snippet só existem na moldura oculta, a padrão do Obsidian.
+    return changes and {**changes, JsonKey(path, ("frame",), folder): None}
+
+
 def _editors() -> Changes:
     changes: Changes = {}
     sandboxes = glob.glob(os.path.join(GLib.get_home_dir(), ".var", "app", "*", "config"))
     for root in (GLib.get_user_config_dir(), *sorted(sandboxes)):
-        obsidian = os.path.join(root, "obsidian")
-        if os.path.isfile(path := os.path.join(obsidian, "obsidian.json")):
-            changes[JsonKey(path, ("frame",), obsidian)] = '"native"'
+        changes |= _obsidian(os.path.join(root, "obsidian"))
         for name in VSCODE_FOLDERS:
             if os.path.isdir(folder := os.path.join(root, name)):
                 path = os.path.join(folder, "User", "settings.json")
