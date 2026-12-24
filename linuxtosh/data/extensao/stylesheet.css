@@ -24,18 +24,18 @@
 }
 
 .linuxtosh-menu {
-  min-width: 232px;
+  min-width: 208px;
 }
 
 .linuxtosh-menu .popup-menu-content {
-  padding: 6px;
-  border-radius: 14px;
+  padding: 5px;
+  border-radius: 12px;
 }
 
 .linuxtosh-menu .popup-menu-item {
-  min-height: 25px;
+  min-height: 22px;
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: 7px;
 }
 
 .linuxtosh-menu .popup-menu-item:focus,
@@ -46,7 +46,7 @@
 
 .linuxtosh-menu .popup-separator-menu-item {
   min-height: 0;
-  padding: 5px 10px;
+  padding: 4px 10px;
 }
 
 .linuxtosh-atalho {
@@ -75,7 +75,7 @@
 }
 
 #dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-icon {
-  padding: 4px;
+  padding: 3px;
 }
 
 .linuxtosh-controle .quick-settings,
@@ -88,7 +88,7 @@
 }
 
 .linuxtosh-central {
-  width: 298px;
+  width: 232px;
   color: white;
 }
 
@@ -97,11 +97,11 @@
 }
 
 .linuxtosh-pilha {
-  spacing: 10px;
+  spacing: 8px;
 }
 
 .linuxtosh-peca {
-  border-radius: 33px;
+  border-radius: 26px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background-color: rgba(44, 46, 58, 0.9);
   color: white;
@@ -114,30 +114,30 @@
 }
 
 .linuxtosh-larga {
-  width: 118px;
-  height: 64px;
-  padding: 0 12px;
-  spacing: 10px;
+  width: 92px;
+  height: 50px;
+  padding: 0 9px;
+  spacing: 7px;
 }
 
 .linuxtosh-redonda {
-  width: 65px;
-  height: 64px;
+  width: 50px;
+  height: 50px;
 }
 
 .linuxtosh-redonda StIcon {
-  icon-size: 22px;
+  icon-size: 17px;
 }
 
 .linuxtosh-circulo {
-  width: 38px;
-  height: 38px;
-  border-radius: 19px;
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
   background-color: rgba(255, 255, 255, 0.14);
 }
 
 .linuxtosh-circulo StIcon {
-  icon-size: 18px;
+  icon-size: 14px;
 }
 
 .linuxtosh-claro .linuxtosh-circulo {
@@ -173,12 +173,12 @@
 }
 
 .linuxtosh-titulo {
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 .linuxtosh-detalhe {
-  font-size: 11px;
+  font-size: 10px;
   color: rgba(255, 255, 255, 0.66);
 }
 
@@ -197,53 +197,54 @@
 }
 
 .linuxtosh-musica {
-  width: 116px;
-  height: 114px;
-  padding: 13px;
-  border-radius: 28px;
+  width: 88px;
+  height: 88px;
+  padding: 11px;
+  border-radius: 24px;
 }
 
 .linuxtosh-capa {
-  icon-size: 38px;
-  border-radius: 9px;
-  margin-bottom: 6px;
+  icon-size: 28px;
+  border-radius: 7px;
+  margin-bottom: 4px;
 }
 
 .linuxtosh-tocador {
-  spacing: 14px;
+  spacing: 10px;
 }
 
 .linuxtosh-simbolo {
-  padding: 4px;
-  border-radius: 12px;
+  padding: 3px;
+  border-radius: 10px;
 }
 
 .linuxtosh-simbolo StIcon {
-  icon-size: 16px;
+  icon-size: 13px;
 }
 
 .linuxtosh-regua {
-  height: 60px;
-  padding: 0 14px;
-  border-radius: 26px;
+  height: 50px;
+  padding: 0 11px;
+  border-radius: 24px;
+  width: 88px;
 }
 
 .linuxtosh-regua .linuxtosh-titulo {
-  margin: 10px 2px 1px;
+  margin: 0 3px;
 }
 
 .linuxtosh-regua-linha {
-  spacing: 5px;
+  spacing: 3px;
 }
 
 .linuxtosh-regua .slider {
-  height: 20px;
+  height: 16px;
   color: white;
-  -barlevel-height: 8px;
+  -barlevel-height: 5px;
   -barlevel-background-color: rgba(255, 255, 255, 0.25);
   -barlevel-active-background-color: white;
   -barlevel-overdrive-color: #ff9f0a;
-  -slider-handle-radius: 6px;
+  -slider-handle-radius: 5px;
   -slider-handle-border-width: 0;
 }
 
@@ -254,10 +255,11 @@
 
 .linuxtosh-voltar {
   margin-bottom: 8px;
-  padding: 5px 13px 5px 9px;
-  border-radius: 14px;
+  padding: 3px 11px 3px 8px;
+  border-radius: 12px;
   background-color: rgba(44, 46, 58, 0.92);
   color: white;
+  font-size: 11px;
 }
 
 .linuxtosh-claro .linuxtosh-voltar {
@@ -270,14 +272,40 @@
 }
 
 .linuxtosh-voltar StIcon {
-  icon-size: 14px;
+  icon-size: 12px;
 }
 
 .linuxtosh-central .quick-toggle-menu {
   margin: 0;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 22px;
+  border-radius: 20px;
   background-color: rgba(44, 46, 58, 0.96);
+  padding: 10px;
+}
+
+.linuxtosh-central .quick-toggle-menu .header {
+  padding-bottom: 6px;
+}
+
+.linuxtosh-central .quick-toggle-menu .header .icon {
+  icon-size: 14px;
+  padding: 7px;
+}
+
+.linuxtosh-central .quick-toggle-menu .header .title {
+  font-size: 13px;
+}
+
+.linuxtosh-central .quick-toggle-menu .popup-menu-item {
+  min-height: 0;
+  padding: 4px 6px;
+  spacing: 6px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.linuxtosh-central .quick-toggle-menu .popup-menu-item .popup-menu-icon {
+  icon-size: 14px;
 }
 
 .linuxtosh-central.linuxtosh-claro .quick-toggle-menu {
@@ -286,12 +314,12 @@
 }
 
 .linuxtosh-agenda #calendarArea {
-  width: 300px;
-  spacing: 10px;
+  width: 248px;
+  spacing: 8px;
 }
 
 .linuxtosh-agenda .message-list {
-  width: 300px;
+  width: 248px;
   max-height: 250px;
   padding: 0;
   margin: 0;
@@ -299,11 +327,11 @@
 }
 
 .linuxtosh-agenda .datemenu-calendar-column {
-  width: 300px;
+  width: 248px;
   padding: 0;
   margin: 0;
   border: none;
-  spacing: 10px;
+  spacing: 8px;
 }
 
 .linuxtosh-agenda .message,
@@ -330,6 +358,31 @@
   padding: 10px 12px;
 }
 
+.linuxtosh-agenda .message,
+.linuxtosh-agenda .events-button,
+.linuxtosh-agenda .world-clocks-button,
+.linuxtosh-agenda .weather-button,
+.linuxtosh-agenda .message-list-controls .button,
+.linuxtosh-agenda .calendar .calendar-month-header .calendar-month-label {
+  font-size: 12px;
+}
+
+.linuxtosh-agenda .message .message-header .message-close-button,
+.linuxtosh-agenda .message .message-header .message-expand-button {
+  padding: 4px;
+}
+
+.linuxtosh-agenda .message-list-controls .button {
+  min-height: 0;
+  padding: 3px 12px;
+}
+
+.linuxtosh-agenda .calendar .calendar-month-header .pager-button {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
 .linuxtosh-agenda .message-view {
   padding: 0;
   margin: 0;
@@ -347,17 +400,18 @@
 }
 
 .linuxtosh-agenda .calendar .calendar-day-heading {
-  margin: 0 6px;
+  margin: 0 4px;
   background-color: transparent;
 }
 
 .linuxtosh-agenda .calendar .calendar-day {
-  margin: 0 6px;
+  margin: 0 4px;
   background-color: transparent;
-  width: 27px;
-  height: 27px;
+  width: 23px;
+  height: 23px;
   padding: 0;
-  border-radius: 14px;
+  border-radius: 12px;
+  font-size: 11px;
 }
 
 .linuxtosh-agenda .calendar .calendar-day:hover,

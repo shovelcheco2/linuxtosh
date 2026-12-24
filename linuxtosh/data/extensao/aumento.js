@@ -19,7 +19,7 @@ class DockWave {
         this._owner = owner;
         this._area = dock._box;
         this._strength = new St.Adjustment({actor: this._area, lower: 0, upper: 1, value: 0});
-        this._strength.connect('notify::value', () => this._update());
+        this._strengthId = this._strength.connect('notify::value', () => this._update());
         this._area.connectObject(
             'captured-event', (_actor, event) => {
                 if (event.type() === Clutter.EventType.MOTION)
@@ -88,6 +88,9 @@ class DockWave {
     }
 
     _update() {
+        // Ao mudar uma opção, o Ubuntu tira a dock da tela e cria outra, às vezes com a animação em curso.
+        if (!this._dock.get_stage())
+            return;
         const strength = this._strength.value;
         if (strength === 0 || this._owner.amount === 0) {
             this._clear();
@@ -156,7 +159,13 @@ class DockWave {
         const {dash} = this._dock;
         dash._background.opacity = 255;
         dash.remove_style_class_name('linuxtosh-aumento');
-        this.abandon();
+        this._dropLayers();
+    }
+
+    _dropLayers() {
+        this._layer?.destroy();
+        this._backdrop?.destroy();
+        this._layer = this._backdrop = this._entries = null;
     }
 
     stop() {
@@ -168,9 +177,10 @@ class DockWave {
 
     // A dock pode ser destruída a qualquer momento; nesse caso só as camadas ainda são nossas.
     abandon() {
-        this._layer?.destroy();
-        this._backdrop?.destroy();
-        this._layer = this._backdrop = this._entries = null;
+        this._strength.disconnect(this._strengthId);
+        this._strength.remove_transition('value');
+        this._area.disconnectObject(this);
+        this._dropLayers();
     }
 
     destroy() {

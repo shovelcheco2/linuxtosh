@@ -137,11 +137,12 @@ export class Central {
         grid.add_child(stack(false, left, this._musicTile()));
         grid.add_child(stack(false, focus && this._wideTile(focus, 'Foco'), ...circles.slice(2)));
 
-        for (const [name, title] of [['_brightness', 'Tela'], ['_volumeOutput', 'Som'], ['_volumeInput', 'Microfone']]) {
-            const item = this._settings[name]?.quickSettingsItems[0];
-            if (item?.visible)
-                grid.add_child(this._sliderTile(item, title));
-        }
+        const sliders = [['_brightness', 'Tela'], ['_volumeOutput', 'Som'], ['_volumeInput', 'Microfone']]
+            .map(([name, title]) => [this._settings[name]?.quickSettingsItems[0], title])
+            .filter(([item]) => item?.visible)
+            .map(([item, title]) => this._sliderTile(item, title));
+        for (let i = 0; i < sliders.length; i += 2)
+            grid.add_child(stack(false, ...sliders.slice(i, i + 2)));
 
         if (!this._hidesOthers()) {
             const pinned = others.slice(0, PINNED_SLOTS);
@@ -265,8 +266,14 @@ export class Central {
         const tile = new St.BoxLayout({
             style_class: 'linuxtosh-peca linuxtosh-regua', orientation: Clutter.Orientation.VERTICAL, x_expand: true,
         });
-        tile.add_child(new St.Label({style_class: 'linuxtosh-titulo', text: title}));
-        const row = new St.BoxLayout({style_class: 'linuxtosh-regua-linha'});
+        const header = new St.BoxLayout({y_expand: true, y_align: Clutter.ActorAlign.END});
+        header.add_child(new St.Label({
+            style_class: 'linuxtosh-titulo', text: title, x_expand: true, y_align: Clutter.ActorAlign.CENTER,
+        }));
+        tile.add_child(header);
+        const row = new St.BoxLayout({
+            style_class: 'linuxtosh-regua-linha', y_expand: true, y_align: Clutter.ActorAlign.START,
+        });
         tile.add_child(row);
 
         const icon = new St.Button({
@@ -295,7 +302,7 @@ export class Central {
                 child: new St.Icon({icon_name: 'go-next-symbolic'}),
             });
             more.connect('clicked', () => this._openDetail(item));
-            row.add_child(more);
+            header.add_child(more);
         }
         return tile;
     }
