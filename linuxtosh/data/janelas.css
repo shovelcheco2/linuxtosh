@@ -1,6 +1,6 @@
 /* O CSS do usuário vence o do libadwaita, até as regras que zeram o canto da janela encostada na borda. */
 :root:not(.maximized):not(.fullscreen):not(.tiled):not(.tiled-top):not(.tiled-left):not(.tiled-right):not(.tiled-bottom):not(.solid-csd) {
-  --window-radius: 20px;
+  --window-radius: 16px;
 }
 
 :root {
@@ -114,6 +114,27 @@ windowcontrols > button.minimize:active > image,
 windowcontrols > button.maximize:active > image {
   filter: brightness(0.8);
 }
+
+/* Brave e Chrome com o tema GTK. Eles esticam o símbolo para 16 px, e só neles os controles são filhos diretos da barra. */
+headerbar > windowcontrols > button.close,
+headerbar > windowcontrols > button.minimize,
+headerbar > windowcontrols > button.maximize {
+  min-width: 0;
+  padding: 0;
+  margin: 0 -4px;
+}
+
+headerbar > windowcontrols > button.close > image,
+headerbar > windowcontrols > button.minimize > image,
+headerbar > windowcontrols > button.maximize > image {
+  padding: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+headerbar > windowcontrols > button.close > image { background-image: radial-gradient(circle at center, #ff5f57 5.5px, transparent 6.5px); }
+headerbar > windowcontrols > button.minimize > image { background-image: radial-gradient(circle at center, #febc2e 5.5px, transparent 6.5px); }
+headerbar > windowcontrols > button.maximize > image { background-image: radial-gradient(circle at center, #28c840 5.5px, transparent 6.5px); }
 
 @media (prefers-contrast: more) {
   windowcontrols > button.close > image,
