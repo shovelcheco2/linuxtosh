@@ -1,3 +1,4 @@
+import base64
 import os
 from collections.abc import Callable
 
@@ -8,7 +9,7 @@ gi.require_version("Pango", "1.0")
 from gi.repository import Gio, GLib, Pango  # noqa: E402
 
 from linuxtosh.core.engine import State
-from linuxtosh.core.targets import File, Setting, Target
+from linuxtosh.core.targets import File, Setting, Target, TargetError
 
 INTERFACE = "org.gnome.desktop.interface"
 WINDOWS = "org.gnome.desktop.wm.preferences"
@@ -16,7 +17,10 @@ DOCK = "org.gnome.shell.extensions.dash-to-dock"
 
 FONT_FAMILY = "Inter Variable"
 FONT_FILES = ("InterVariable.ttf", "InterVariable-Italic.ttf")
-FONT_SOURCE = os.path.join(os.path.dirname(__file__), "data", "fontes")
+DATA = os.path.join(os.path.dirname(__file__), "data")
+FONT_SOURCE = os.path.join(DATA, "fontes")
+
+THEME_IMPORT = b'@import url("linuxtosh.css");\n'
 
 Changes = dict[Target, State]
 
@@ -53,6 +57,26 @@ def dock() -> Changes:
     }
 
 
-MODULES: dict[str, Callable[[], Changes]] = {"botoes": buttons, "fonte": font, "dock": dock}
+def windows() -> Changes:
+    folder = os.path.join(GLib.get_user_config_dir(), "gtk-4.0")
+    entry = File(os.path.join(folder, "gtk.css"))
+    current = entry.read() or File.content(b"")
+    if "link" in current:
+        raise TargetError(f"{entry}: é um link, provavelmente de outro tema. Remova-o antes de aplicar as janelas")
+    css = base64.b64decode(current["conteudo"])
+    if not css.startswith(THEME_IMPORT):
+        # O CSS só aceita @import antes de qualquer regra.
+        css = THEME_IMPORT + css
+    with open(os.path.join(DATA, "janelas.css"), "rb") as file:
+        theme = File.content(file.read())
+    return {File(os.path.join(folder, "linuxtosh.css")): theme, entry: File.content(css, current["modo"])}
 
-NOTICES = {"fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login."}
+
+MODULES: dict[str, Callable[[], Changes]] = {
+    "botoes": buttons, "fonte": font, "dock": dock, "janelas": windows,
+}
+
+NOTICES = {
+    "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
+    "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
+}

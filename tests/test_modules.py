@@ -1,9 +1,19 @@
+import os
 import subprocess
 
 import pytest
 
-from linuxtosh.core.targets import File, Setting
-from linuxtosh.modules import DOCK, INTERFACE, MODULES, WINDOWS, font
+from linuxtosh.core.targets import File, Setting, TargetError
+from linuxtosh.modules import DOCK, INTERFACE, MODULES, WINDOWS, font, windows
+
+
+@pytest.fixture
+def gtk_css():
+    path = os.path.join(os.environ["XDG_CONFIG_HOME"], "gtk-4.0", "gtk.css")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    yield path
+    os.unlink(path)
+    os.rmdir(os.path.dirname(path))
 
 
 @pytest.mark.parametrize("module", MODULES)
@@ -36,3 +46,25 @@ def test_registry_does_not_store_the_font(engine):
     with open(engine.registry.path) as file:
         assert len(file.read()) < 10_000
     engine.restore()
+
+
+def test_windows_keep_user_css(engine, gtk_css):
+    original = b"label { color: red; }\n"
+    with open(gtk_css, "wb") as file:
+        file.write(original)
+    os.chmod(gtk_css, 0o600)
+    engine.apply("janelas", windows())
+    with open(gtk_css, "rb") as file:
+        assert file.read() == b'@import url("linuxtosh.css");\n' + original
+    assert engine.apply("janelas", windows()) == []
+    assert engine.restore().complete
+    with open(gtk_css, "rb") as file:
+        assert file.read() == original
+    assert os.stat(gtk_css).st_mode & 0o777 == 0o600
+    assert os.listdir(os.path.dirname(gtk_css)) == ["gtk.css"]
+
+
+def test_windows_refuse_linked_css(gtk_css):
+    os.symlink("/outro/tema/gtk.css", gtk_css)
+    with pytest.raises(TargetError):
+        windows()
