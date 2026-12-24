@@ -9,7 +9,7 @@
 }
 
 #panel.linuxtosh .panel-button {
-  border-radius: 6px;
+  border-radius: 99px;
   -natural-hpadding: 9px;
   -minimum-hpadding: 5px;
 }
@@ -20,8 +20,17 @@
 }
 
 #panel.linuxtosh .linuxtosh-indicador {
-  -natural-hpadding: 7px;
-  -minimum-hpadding: 5px;
+  -natural-hpadding: 6px;
+  -minimum-hpadding: 4px;
+}
+
+#panel.linuxtosh .clock-display {
+  -natural-hpadding: 4px;
+}
+
+#panel.linuxtosh .panel-button:active,
+#panel.linuxtosh .panel-button:checked {
+  box-shadow: inset 0 0 0 100px rgba(255, 255, 255, 0.24);
 }
 
 #panel.linuxtosh .panel-button:focus {

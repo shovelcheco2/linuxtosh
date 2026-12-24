@@ -78,6 +78,7 @@ class StatusButton extends PanelMenu.Button {
     _init(title, central) {
         super._init(0, title);
         this._central = central;
+        this._wanted = true;
         this.add_style_class_name('linuxtosh-indicador');
         this.box = new St.BoxLayout({style_class: 'panel-status-indicators-box'});
         this.add_child(this.box);
@@ -92,7 +93,16 @@ class StatusButton extends PanelMenu.Button {
             this.refresh?.();
             this._borrow();
         });
-        this.menu.connect('menu-closed', () => this.release());
+        this.menu.connect('menu-closed', () => {
+            this.release();
+            this.visible = this._wanted;
+        });
+    }
+
+    // Desligar o Foco ou a VPN esconde o ícone; com o menu aberto, isso o fecharia no meio do uso.
+    setWanted(wanted) {
+        this._wanted = wanted;
+        this.visible = wanted || this.menu.isOpen;
     }
 
     addTitle(text) {
@@ -173,7 +183,6 @@ export class Indicators {
         this._central = central;
         this._buttons = [];
         this._loans = new Loans();
-        this._bindings = [];
 
         this._name = quickSettings.accessible_name;
         quickSettings.accessible_name = 'Central de Controle';
@@ -232,7 +241,8 @@ export class Indicators {
     }
 
     _showWith(source, button) {
-        this._bindings.push(source.bind_property('visible', button, 'visible', GObject.BindingFlags.SYNC_CREATE));
+        source.connectObject('notify::visible', () => button.setWanted(source.visible), button);
+        button.setWanted(source.visible);
     }
 
     _addToggle(role, title, actor, source) {
@@ -241,7 +251,7 @@ export class Indicators {
         row.follow(source());
         button.menu.addMenuItem(row);
         button.addList(source);
-        button.row = row;
+        button.refresh = () => row.sync();
         return button;
     }
 
@@ -301,11 +311,12 @@ export class Indicators {
         const row = new SwitchRow('Rede');
         button.menu.addMenuItem(row);
         button.addList(source);
+        button.refresh = () => row.sync();
         const sync = () => {
             const item = source();
             const titles = new Map([[network._wiredToggle, 'Rede cabeada'], [network._modemToggle, 'Rede móvel'],
                 [network._btToggle, 'Rede por Bluetooth']]);
-            button.visible = icon.visible && item !== wifi && Boolean(main.source || !wifi.visible);
+            button.setWanted(icon.visible && item !== wifi && Boolean(main.source || !wifi.visible));
             button.accessible_name = row.label.text = titles.get(item) ?? 'Rede';
             row.follow(item);
             if (item !== button._list?.item)
@@ -342,7 +353,6 @@ export class Indicators {
         if (this._idle)
             GLib.source_remove(this._idle);
         this._settings._indicators.disconnectObject(this);
-        this._bindings.forEach(binding => binding.unbind());
         this._buttons.forEach(button => button.release());
         this._loans.returnAll();
         this._buttons.forEach(button => button.destroy());
