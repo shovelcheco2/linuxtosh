@@ -17,6 +17,7 @@ import {DockMagnifier} from './aumento.js';
 import {Agenda, Central} from './central.js';
 import {DockStyle} from './dock.js';
 import {IconKeeper, UniformIcons} from './icones.js';
+import {Indicators} from './indicadores.js';
 import {ProgramMenus} from './menus.js';
 import {Programs} from './programas.js';
 import {Glass} from './vidro.js';
@@ -97,6 +98,8 @@ export default class LinuxtoshExtension extends Extension {
         const {activities, dateMenu, quickSettings} = panel.statusArea;
         panel.add_style_class_name('linuxtosh');
         this._central = new Central(quickSettings, dateMenu._messageList._messageView._mediaSource);
+        this._indicators = new Indicators(this.uuid, quickSettings, this._central,
+            new Gio.FileIcon({file: this.dir.get_child('central-symbolic.svg')}));
         this._agenda = new Agenda(dateMenu);
         this._iconKeeper = new IconKeeper();
         this._uniformIcons = new UniformIcons();
@@ -141,6 +144,7 @@ export default class LinuxtoshExtension extends Extension {
         this._clock.get_parent()?.remove_child(this._clock);
         Main.panel._rightBox.add_child(this._clock);
         this._activities.hide();
+        this._indicators.arrange();
         this._queueClock();
     }
 
@@ -148,6 +152,8 @@ export default class LinuxtoshExtension extends Extension {
         const {panel} = Main;
         Main.sessionMode.disconnectObject(this);
         panel._rightBox.disconnectObject(this);
+        this._indicators.destroy();
+        this._indicators = null;
         this._central.destroy();
         this._agenda.destroy();
         this._iconKeeper.destroy();
