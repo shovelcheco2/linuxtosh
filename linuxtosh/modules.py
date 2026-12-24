@@ -31,6 +31,15 @@ THEME_IMPORT = b'@import url("linuxtosh.css");\n'
 FIREFOX_CSS = "toolkit.legacyUserProfileCustomizations.stylesheets"
 FIREFOX_CHOICE = re.compile(rb"^\s*user_pref\(\s*[\"']%b[\"']\s*,\s*(true|false)\s*\)"
                             % re.escape(FIREFOX_CSS.encode()), re.MULTILINE)
+# Pasta de perfis no $HOME, pasta dentro de ~/.config (para quem já a usa), ID do flatpak e nome do snap.
+GECKOS = {
+    "Firefox": (".mozilla/firefox", "mozilla/firefox", "org.mozilla.firefox", "firefox"),
+    "Thunderbird": (".thunderbird", "thunderbird", "org.mozilla.Thunderbird", "thunderbird"),
+    "Zen": (".zen", "zen", "app.zen_browser.zen", None),
+    "LibreWolf": (".librewolf", "librewolf/librewolf", "io.gitlab.librewolf-community", None),
+    "Floorp": (".floorp", None, "one.ablaze.floorp", None),
+    "Waterfox": (".waterfox", None, "net.waterfox.waterfox", None),
+}
 FLATPAK_THEMES = ("xdg-config/gtk-4.0", "xdg-config/gtk-3.0")
 
 # Golden Gate, Tahoe e as versões do Big Sur ao Sequoia.
@@ -192,34 +201,38 @@ def windows(radius: int | None = None) -> Changes:
             **_themed(gtk3, "gtk.css", "janelas-gtk3.css", radius), **_flatpak_theme()}
 
 
-def firefox_profiles() -> list[str]:
+def gecko_profiles() -> dict[str, str]:
+    """Os perfis do Firefox e dos apps feitos sobre ele, cada um com o nome do app."""
     home = GLib.get_home_dir()
-    sandbox = os.path.join(home, ".var", "app", "org.mozilla.firefox")
-    profiles = []
-    for root in (os.path.join(home, "snap", "firefox", "common", ".mozilla"), os.path.join(home, ".mozilla"),
-                 os.path.join(GLib.get_user_config_dir(), "mozilla"), os.path.join(sandbox, ".mozilla"),
-                 os.path.join(sandbox, "config", "mozilla")):
-        folder = os.path.join(root, "firefox")
-        index = configparser.ConfigParser(interpolation=None, strict=False)
-        try:
-            index.read(os.path.join(folder, "profiles.ini"), encoding="utf-8")
-        except (configparser.Error, OSError, UnicodeDecodeError):
-            continue
-        for name in index.sections():
-            path = index[name].get("Path") if name.startswith("Profile") else None
-            # O join mantém o caminho dos perfis fora da pasta padrão, que já vem completo.
-            if path and os.path.isdir(path := os.path.normpath(os.path.join(folder, path))) and path not in profiles:
-                profiles.append(path)
+    profiles: dict[str, str] = {}
+    for app, (dotted, config, flatpak, snap) in GECKOS.items():
+        sandbox = os.path.join(home, ".var", "app", flatpak)
+        folders = [os.path.join(home, dotted), os.path.join(sandbox, dotted)]
+        if config:
+            folders += [os.path.join(GLib.get_user_config_dir(), config), os.path.join(sandbox, "config", config)]
+        if snap:
+            folders.insert(0, os.path.join(home, "snap", snap, "common", dotted))
+        for folder in folders:
+            index = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                index.read(os.path.join(folder, "profiles.ini"), encoding="utf-8")
+            except (configparser.Error, OSError, UnicodeDecodeError):
+                continue
+            for name in index.sections():
+                path = index[name].get("Path") if name.startswith("Profile") else None
+                # O join mantém o caminho dos perfis fora da pasta padrão, que já vem completo.
+                if path and os.path.isdir(path := os.path.normpath(os.path.join(folder, path))):
+                    profiles.setdefault(path, app)
     return profiles
 
 
 def available(module: str) -> bool:
-    return module != "firefox" or bool(firefox_profiles())
+    return module != "firefox" or bool(gecko_profiles())
 
 
-def _firefox_profile(profile: str, radius: int | None) -> Changes:
+def _gecko_profile(profile: str, app: str, radius: int | None) -> Changes:
     changes = _themed(os.path.join(profile, "chrome"), "userChrome.css", "firefox.css", radius)
-    # O Firefox aplica o tamanho do texto do GNOME à janela inteira; os outros apps, só às letras.
+    # Apps feitos sobre o Firefox aplicam o tamanho do texto do GNOME à janela inteira; os outros apps, só às letras.
     theme = File(os.path.join(profile, "chrome", "linuxtosh.css"))
     scale = float(Setting(INTERFACE, "text-scaling-factor").read() or 1)
     css = base64.b64decode(changes[theme]["conteudo"])
@@ -229,16 +242,16 @@ def _firefox_profile(profile: str, radius: int | None) -> Changes:
     saved = File(os.path.join(profile, "prefs.js")).read() or File.content(b"")
     if "link" in current or "link" in saved:
         raise TargetError(f"{choices.path if 'link' in current else profile}: as preferências são um link. "
-                          "Remova-o antes de aplicar o Firefox")
+                          f"Remova-o antes de aplicar o {app}")
     script = base64.b64decode(current["conteudo"])
     chosen = FIREFOX_CHOICE.findall(script)
     enabled = (chosen or FIREFOX_CHOICE.findall(base64.b64decode(saved["conteudo"])) or [b"false"])[-1] == b"true"
     entry = os.path.join(profile, "chrome", "userChrome.css")
     own = base64.b64decode(changes[File(entry)]["conteudo"]).removeprefix(THEME_IMPORT).strip()
-    # O Firefox copia o user.js para o prefs.js, e a preferência continua ligada depois de restaurar.
+    # O app copia o user.js para o prefs.js, e a preferência continua ligada depois de restaurar.
     # Sem um userChrome.css do usuário isso não muda nada; com um desligado, passaria a valer para sempre.
     if own and not enabled:
-        raise TargetError(f"{entry}: já existe, mas está desligado no Firefox. "
+        raise TargetError(f"{entry}: já existe, mas está desligado no {app}. "
                           f"Apague-o ou ligue {FIREFOX_CSS} no about:config antes de aplicar")
     if chosen[-1:] != [b"true"]:
         if script and not script.endswith(b"\n"):
@@ -249,12 +262,12 @@ def _firefox_profile(profile: str, radius: int | None) -> Changes:
 
 
 def firefox(radius: int | None = None) -> Changes:
-    profiles = firefox_profiles()
+    profiles = gecko_profiles()
     if not profiles:
-        raise TargetError("Nenhum perfil do Firefox foi encontrado. Abra o Firefox uma vez e tente de novo")
+        raise TargetError("Nenhum perfil do Firefox ou do Thunderbird foi encontrado. Abra o app uma vez e tente de novo")
     changes: Changes = {}
-    for profile in profiles:
-        changes |= _firefox_profile(profile, radius)
+    for profile, app in profiles.items():
+        changes |= _gecko_profile(profile, app, radius)
     return changes
 
 
@@ -345,7 +358,8 @@ NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
     "janelas": "Apps abertos mudam ao serem reabertos. Apps GTK 3 e GTK 4 usam este tema. "
                "Os flatpaks ganham permissão para ler as pastas do tema.",
-    "firefox": "O Firefox muda ao ser fechado e aberto de novo. Vale para todos os perfis dele.",
+    "firefox": "O Firefox, o Thunderbird e os navegadores parecidos mudam ao serem fechados e abertos de novo. "
+               "Vale para todos os perfis.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo. Com ela na tela, o vidro muda na hora.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "O estilo tingido só funciona com a barra superior ligada. "

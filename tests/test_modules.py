@@ -17,7 +17,7 @@ from linuxtosh.core.engine import describe
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
 from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, dock,
-                               dock_size, firefox, firefox_profiles, folder_choice, font, glass_choice, icons,
+                               dock_size, firefox, gecko_profiles, folder_choice, font, glass_choice, icons,
                                magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
 
 
@@ -180,7 +180,7 @@ def test_firefox_without_profile_changes_nothing(engine, capsys):
 
 
 def test_firefox_leaves_clean_profile_clean(engine, firefox_profile):
-    assert firefox_profiles() == [firefox_profile] and available("firefox")
+    assert list(gecko_profiles()) == [firefox_profile] and available("firefox")
     engine.apply("firefox", firefox(10))
     assert sorted(os.listdir(os.path.join(firefox_profile, "chrome"))) == ["linuxtosh.css", "userChrome.css"]
     assert "--window-radius: 10px" in read(os.path.join(firefox_profile, "chrome", "linuxtosh.css"))
@@ -199,6 +199,28 @@ def test_firefox_size_does_not_follow_the_text(engine, firefox_profile):
         assert engine.preview("firefox", firefox()) == []
     finally:
         size.write(before)
+
+
+@pytest.mark.parametrize("app, folder", [
+    ("Thunderbird", ".config/thunderbird"), ("Thunderbird", "snap/thunderbird/common/.thunderbird"),
+    ("Zen", ".var/app/app.zen_browser.zen/.zen"), ("LibreWolf", ".config/librewolf/librewolf"),
+    ("LibreWolf", ".var/app/io.gitlab.librewolf-community/.librewolf"), ("Floorp", ".floorp"),
+    ("Waterfox", ".var/app/net.waterfox.waterfox/.waterfox")])
+def test_firefox_reaches_the_apps_built_on_it(engine, app, folder):
+    # XDG_CONFIG_HOME dos testes fica fora do $HOME.
+    home, config = os.environ["HOME"], os.environ["XDG_CONFIG_HOME"]
+    root = os.path.join(config, folder[8:]) if folder.startswith(".config/") else os.path.join(home, folder)
+    profile = os.path.join(root, "teste.default")
+    os.makedirs(profile)
+    write(os.path.join(root, "profiles.ini"), "[Profile0]\nName=x\nIsRelative=1\nPath=teste.default\n")
+    try:
+        assert gecko_profiles() == {profile: app}
+        engine.apply("firefox", firefox())
+        assert sorted(os.listdir(os.path.join(profile, "chrome"))) == ["linuxtosh.css", "userChrome.css"]
+        assert engine.restore().complete
+        assert os.listdir(profile) == []
+    finally:
+        shutil.rmtree(root)
 
 
 def test_firefox_keeps_user_files(engine, firefox_profile):

@@ -17,7 +17,7 @@ from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import CursorTheme, File, IconTheme, ShellExtension, Target, TargetError
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
-                               firefox, folder_choice, glass_choice, icons, magnify_choice, speed_choice, style_choice,
+                               firefox, folder_choice, gecko_profiles, glass_choice, icons, magnify_choice, speed_choice, style_choice,
                                window_radius, windows)
 from linuxtosh.suggestions import Suggestions, read_machine, suggest
 
@@ -26,7 +26,8 @@ ERRORS = (ApplyError, RegistryError, TargetError)
 
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK"),
-    "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
+    "firefox": (", ".join(dict.fromkeys(gecko_profiles().values())) or "Firefox",
+                "Botões, cantos e cores iguais aos das janelas"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
