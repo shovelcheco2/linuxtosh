@@ -354,8 +354,9 @@ export class ProgramMenus {
     _follow({app, window}) {
         this._forget();
         this._bar = new ExportedBar(window, () => this._queue());
-        if (isAlive(window))
-            app?.update_window_actions(window);
+        // Os atalhos de pasta da dock ganham foco sem grupo de ações, e nesse caso esta chamada derruba o Shell.
+        if (app?.action_group && isAlive(window))
+            app.update_window_actions(window);
         this._group = app?.action_group ?? null;
         this._group?.connectObject('action-added', () => this._queue(), 'action-removed', () => this._queue(), this);
         this._queue();
