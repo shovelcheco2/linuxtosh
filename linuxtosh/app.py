@@ -14,7 +14,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
-from linuxtosh.core.targets import CursorTheme, File, IconTheme, ShellExtension, Target, TargetError
+from linuxtosh.core.targets import CursorTheme, File, IconTheme, JsonKey, ShellExtension, Target, TargetError
 from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
                                PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
                                firefox, folder_choice, glass_choice, icons, magnify_choice, speed_choice, style_choice,
@@ -27,6 +27,7 @@ ERRORS = (ApplyError, RegistryError, TargetError)
 TITLES = {
     "janelas": ("Janelas", "Cores, cantos e botões coloridos nos apps GTK"),
     "firefox": ("Firefox", "Botões, cantos e cores iguais aos das janelas"),
+    "navegadores": ("Brave, Chrome e Edge", "Botões de janela do macOS, também nos apps web"),
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
@@ -74,6 +75,9 @@ def label(target: Target) -> str:
         return "Cursores MacTahoe"
     if isinstance(target, IconTheme):
         return "Ícones MacTahoe"
+    if isinstance(target, JsonKey):
+        profile = os.path.basename(os.path.dirname(target.path))
+        return f"Tema do {target.program}" + ("" if profile == "Default" else f" ({profile})")
     return LABELS.get(target.key, str(target))
 
 
@@ -127,7 +131,7 @@ class Window(Adw.ApplicationWindow):
         for module, (title, subtitle) in TITLES.items():
             kind = ModuleRow if module in WITH_OPTIONS else Adw.SwitchRow
             row = kind(title=title, subtitle=subtitle)
-            row.connect("notify::active", self._on_changed)
+            row.connect("notify::active", self._on_switch, module)
             self.switches[module] = row
             looks.add(row)
             if module == "janelas":
@@ -282,7 +286,8 @@ class Window(Adw.ApplicationWindow):
             return False
 
     def show_suggestions(self) -> None:
-        ideas = suggest(read_machine(self._screen_height(), available("firefox")))
+        ideas = suggest(read_machine(self._screen_height(), available("firefox"),
+                                     browsers=available("navegadores")))
         group = Adw.PreferencesGroup(description="Escolhidas pela tela, memória, placa de vídeo e bateria. "
                                                  "Nada muda antes de você revisar e confirmar.")
         for title, reason in ideas.reasons:
@@ -329,6 +334,14 @@ class Window(Adw.ApplicationWindow):
             self._on_review(self.review)
         else:
             self.toasts.add_toast(Adw.Toast(title="Tudo já está como sugerido"))
+
+    def _on_switch(self, row: Adw.SwitchRow | ModuleRow, _property: GObject.ParamSpec, module: str) -> None:
+        # Os botões dos navegadores são desenhados pelo tema das janelas.
+        if not self.loading and module == "navegadores" and row.get_active():
+            self.switches["janelas"].set_active(True)
+        elif not self.loading and module == "janelas" and not row.get_active():
+            self.switches["navegadores"].set_active(False)
+        self._on_changed()
 
     def _on_changed(self, *_args) -> None:
         if self.loading:
