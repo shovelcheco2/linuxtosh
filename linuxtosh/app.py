@@ -1,3 +1,5 @@
+import os
+import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -13,10 +15,11 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import CursorTheme, File, IconTheme, ShellExtension, Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, PRESET,
-                               PRESETS, RADII, SPEEDS, accent, accent_choice, available, dock, dock_size, firefox,
-                               folder_choice, icons, magnify_choice, speed_choice, style_choice, window_radius,
-                               windows)
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
+                               PRESET, PRESETS, RADII, SPEEDS, accent, accent_choice, available, bar, dock, dock_size,
+                               firefox, folder_choice, glass_choice, icons, magnify_choice, speed_choice, style_choice,
+                               window_radius, windows)
+from linuxtosh.suggestions import Suggestions, read_machine, suggest
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
@@ -27,16 +30,18 @@ TITLES = {
     "cor": ("Cor de destaque", "Nos botões, seleções e controles"),
     "icones": ("Ícones", "Apps e pastas no estilo do macOS, do projeto MacTahoe"),
     "seta": ("Seta do mouse", "Preta com borda branca, como a do macOS"),
-    "barra": ("Barra superior", "Translúcida, com menu do sistema e relógio à direita"),
+    "barra": ("Barra superior", "Com menu do sistema e relógio à direita"),
     "botoes": ("Botões à esquerda", "Fechar, minimizar e maximizar no lado esquerdo"),
     "fonte": ("Fonte Inter", "Na interface, nos documentos e nos títulos"),
     "dock": ("Dock", "Embaixo, centralizado e com a lixeira"),
 }
+WITH_OPTIONS = {"janelas", "cor", "icones", "barra", "dock"}
 CUSTOM = "Personalizado"
 RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
 MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
 STYLE_NAMES = {"padrao": "Padrão", "tingido": "Tingido"}
 SPEED_NAMES = {"lenta": "Lenta", "normal": "Normal", "rapida": "Rápida"}
+GLASS_NAMES = {"solido": "Sólido", "quase": "Quase sólido", "translucido": "Translúcido"}
 
 LABELS = {
     "accent-color": "Cor de destaque",
@@ -79,6 +84,28 @@ class Change:
     steps: list[Step]
 
 
+def seen_mark() -> str:
+    return os.path.join(GLib.get_user_state_dir(), "linuxtosh", "sugestoes-vistas")
+
+
+class ModuleRow(Adw.ExpanderRow):
+    # O interruptor do próprio ExpanderRow abre a linha ao ligar, e um estilo pronto abriria todas.
+    active = GObject.Property(type=bool, default=False)
+
+    def __init__(self, title: str, subtitle: str) -> None:
+        super().__init__(title=title, subtitle=subtitle)
+        switch = Gtk.Switch(valign=Gtk.Align.CENTER)
+        switch.update_property([Gtk.AccessibleProperty.LABEL], [title])
+        self.bind_property("active", switch, "active", GObject.BindingFlags.BIDIRECTIONAL)
+        self.add_suffix(switch)
+
+    def get_active(self) -> bool:
+        return self.active
+
+    def set_active(self, active: bool) -> None:
+        self.active = active
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application, engine: Engine) -> None:
         super().__init__(application=app, title="Linuxtosh", default_width=520, default_height=600)
@@ -86,35 +113,43 @@ class Window(Adw.ApplicationWindow):
         self.applied: set[str] = set()
         self.loading = False
 
-        self.switches: dict[str, Adw.SwitchRow] = {}
+        self.switches: dict[str, Adw.SwitchRow | ModuleRow] = {}
         self.preset = Adw.ComboRow(title="Estilo pronto", subtitle="Liga tudo e escolhe cores e cantos",
                                    model=Gtk.StringList.new([CUSTOM, *PRESETS]))
         self.preset.connect("notify::selected", self._on_preset)
         ready = Adw.PreferencesGroup(description="Nada muda antes de você revisar e confirmar.")
         ready.add(self.preset)
+        ideas = Adw.ActionRow(title="Sugestões para este computador", activatable=True)
+        ideas.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
+        ideas.connect("activated", lambda _row: self.show_suggestions())
+        ready.add(ideas)
         looks = Adw.PreferencesGroup(title="Aparência")
         for module, (title, subtitle) in TITLES.items():
-            row = Adw.SwitchRow(title=title, subtitle=subtitle)
+            kind = ModuleRow if module in WITH_OPTIONS else Adw.SwitchRow
+            row = kind(title=title, subtitle=subtitle)
             row.connect("notify::active", self._on_changed)
             self.switches[module] = row
             looks.add(row)
             if module == "janelas":
-                self.radius = self._choice(looks, row, "Canto das janelas", [RADIUS_NAMES[radius] for radius in RADII])
+                self.radius = self._choice(row, "Canto das janelas", [RADIUS_NAMES[radius] for radius in RADII])
             elif module == "cor":
-                self.accent = self._choice(looks, row, "Cor", [name.capitalize() for name in ACCENTS])
+                self.accent = self._choice(row, "Cor", [name.capitalize() for name in ACCENTS])
             elif module == "icones":
-                self.folders = self._choice(looks, row, "Cor das pastas", [name.capitalize() for name in FOLDERS])
-                self.style = self._choice(looks, row, "Estilo dos ícones", [STYLE_NAMES[name] for name in ICON_STYLES])
+                self.folders = self._choice(row, "Cor das pastas", [name.capitalize() for name in FOLDERS])
+                self.style = self._choice(row, "Estilo dos ícones", [STYLE_NAMES[name] for name in ICON_STYLES])
                 self.style.set_subtitle("No dock e na tela de aplicativos")
+            elif module == "barra":
+                self.glass = self._choice(row, "Vidro", [GLASS_NAMES[name] for name in GLASS])
+                self.glass.set_subtitle("Fundo da barra, dos menus, da Central e do dock")
             elif module == "dock":
                 self.size = Adw.SpinRow.new_with_range(DOCK_SIZES[0], DOCK_SIZES[-1], 2)
                 self.size.set_title("Tamanho dos ícones")
                 self.size.set_subtitle("Em pixels")
                 self.size.connect("notify::value", self._on_changed)
                 row.bind_property("active", self.size, "sensitive", GObject.BindingFlags.SYNC_CREATE)
-                looks.add(self.size)
-                self.magnify = self._choice(looks, row, "Aumento ao passar o mouse", [MAGNIFY_NAMES[name] for name in MAGNIFY])
-                self.speed = self._choice(looks, row, "Velocidade da animação", [SPEED_NAMES[name] for name in SPEEDS])
+                row.add_row(self.size)
+                self.magnify = self._choice(row, "Aumento ao passar o mouse", [MAGNIFY_NAMES[name] for name in MAGNIFY])
+                self.speed = self._choice(row, "Velocidade da animação", [SPEED_NAMES[name] for name in SPEEDS])
 
         self.undo = Adw.ButtonRow(title="Restaurar tudo ao original")
         self.undo.add_css_class("destructive-action")
@@ -138,11 +173,11 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self.toasts)
         self.reload()
 
-    def _choice(self, group: Adw.PreferencesGroup, switch: Adw.SwitchRow, title: str, names: list[str]) -> Adw.ComboRow:
+    def _choice(self, module: ModuleRow, title: str, names: list[str]) -> Adw.ComboRow:
         row = Adw.ComboRow(title=title, model=Gtk.StringList.new(names))
         row.connect("notify::selected", self._on_changed)
-        switch.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
-        group.add(row)
+        module.bind_property("active", row, "sensitive", GObject.BindingFlags.SYNC_CREATE)
+        module.add_row(row)
         return row
 
     def reload(self) -> None:
@@ -160,6 +195,7 @@ class Window(Adw.ApplicationWindow):
             self.size.set_value(dock_size() if "dock" in self.applied else DOCK_SIZE)
             self.magnify.set_selected(list(MAGNIFY).index(magnify_choice()))
             self.speed.set_selected(list(SPEEDS).index(speed_choice()))
+            self.glass.set_selected(list(GLASS).index(glass_choice()))
         except ERRORS as error:
             self._alert("Não foi possível ler o estado", str(error))
         for module, row in self.switches.items():
@@ -169,6 +205,8 @@ class Window(Adw.ApplicationWindow):
         self._on_changed()
 
     def _source(self, module: str):
+        # O nível é guardado pela barra: sem ela, o dock volta ao padrão na mesma revisão.
+        glass = list(GLASS)[self.glass.get_selected()] if self.switches["barra"].get_active() else "quase"
         if module == "janelas":
             return partial(windows, RADII[self.radius.get_selected()])
         if module == "firefox":
@@ -179,7 +217,9 @@ class Window(Adw.ApplicationWindow):
             return partial(icons, list(FOLDERS)[self.folders.get_selected()], ICON_STYLES[self.style.get_selected()])
         if module == "dock":
             return partial(dock, list(MAGNIFY)[self.magnify.get_selected()], int(self.size.get_value()),
-                           list(SPEEDS)[self.speed.get_selected()])
+                           list(SPEEDS)[self.speed.get_selected()], glass)
+        if module == "barra":
+            return partial(bar, glass)
         return MODULES[module]
 
     def pending(self) -> list[Change]:
@@ -216,17 +256,79 @@ class Window(Adw.ApplicationWindow):
     def _on_preset(self, *_args) -> None:
         if self.loading:
             return
-        # O tamanho e a animação do dock são gosto de cada um: o estilo não mexe neles.
         if self.preset.get_selected():
-            self.loading = True
-            for row in self.switches.values():
-                row.set_active(row.get_visible())
-            self.radius.set_selected(RADII.index(PRESETS[self.preset.get_selected_item().get_string()]))
-            self.accent.set_selected(list(ACCENTS).index(PRESET["destaque"]))
-            self.folders.set_selected(list(FOLDERS).index(PRESET["pastas"]))
-            self.style.set_selected(ICON_STYLES.index(PRESET["estilo"]))
-            self.loading = False
+            self._fill(self.preset.get_selected_item().get_string())
         self._on_changed()
+
+    def _fill(self, preset: str) -> None:
+        # O vidro, o tamanho e a animação do dock são gosto de cada um: o estilo não mexe neles.
+        self.loading = True
+        for row in self.switches.values():
+            row.set_active(row.get_visible())
+        self.radius.set_selected(RADII.index(PRESETS[preset]))
+        self.accent.set_selected(list(ACCENTS).index(PRESET["destaque"]))
+        self.folders.set_selected(list(FOLDERS).index(PRESET["pastas"]))
+        self.style.set_selected(ICON_STYLES.index(PRESET["estilo"]))
+        self.loading = False
+
+    def _screen_height(self) -> int | None:
+        heights = [monitor.get_geometry().height for monitor in self.get_display().get_monitors()]
+        return min(heights, default=None)
+
+    def first_time(self) -> bool:
+        try:
+            return not os.path.exists(seen_mark()) and not self.engine.registry.load()
+        except ERRORS:
+            return False
+
+    def show_suggestions(self) -> None:
+        ideas = suggest(read_machine(self._screen_height(), available("firefox")))
+        group = Adw.PreferencesGroup(description="Escolhidas pela tela, memória, placa de vídeo e bateria. "
+                                                 "Nada muda antes de você revisar e confirmar.")
+        for title, reason in ideas.reasons:
+            group.add(Adw.ActionRow(title=title, subtitle=reason))
+        page = Adw.PreferencesPage()
+        page.add(group)
+
+        dialog = Adw.Dialog(title="Sugestões", content_width=460)
+        skip = Gtk.Button(label="Pular")
+        skip.connect("clicked", lambda _button: dialog.close())
+        use = Gtk.Button(label="Usar sugestões")
+        use.add_css_class("suggested-action")
+        use.connect("clicked", lambda _button: self._use(ideas, dialog))
+        dialog.connect("closed", lambda _dialog: self._mark_seen())
+        header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        header.pack_start(skip)
+        header.pack_end(use)
+        view = Adw.ToolbarView(content=page)
+        view.add_top_bar(header)
+        dialog.set_child(view)
+        dialog.present(self)
+
+    def _mark_seen(self) -> None:
+        try:
+            os.makedirs(os.path.dirname(seen_mark()), exist_ok=True)
+            with open(seen_mark(), "w", encoding="utf-8"):
+                pass
+        except OSError as error:
+            print(error, file=sys.stderr)
+
+    def _use(self, ideas: Suggestions, dialog: Adw.Dialog) -> None:
+        dialog.close()
+        self._fill(ideas.preset)
+        self.loading = True
+        if ideas.glass:
+            self.glass.set_selected(list(GLASS).index(ideas.glass))
+        if ideas.magnify:
+            self.magnify.set_selected(list(MAGNIFY).index(ideas.magnify))
+        if ideas.dock_size:
+            self.size.set_value(ideas.dock_size)
+        self.loading = False
+        self._on_changed()
+        if self.review.get_sensitive():
+            self._on_review(self.review)
+        else:
+            self.toasts.add_toast(Adw.Toast(title="Tudo já está como sugerido"))
 
     def _on_changed(self, *_args) -> None:
         if self.loading:
@@ -373,8 +475,11 @@ class App(Adw.Application):
         GLib.set_application_name("Linuxtosh")
 
     def do_activate(self) -> None:
-        window = self.get_active_window() or Window(self, Engine())
+        opened = self.get_active_window()
+        window = opened or Window(self, Engine())
         window.present()
+        if not opened and window.first_time():
+            window.show_suggestions()
 
 
 def run() -> int:

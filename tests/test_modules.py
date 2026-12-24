@@ -10,13 +10,14 @@ from contextlib import contextmanager
 import pytest
 from gi.repository import GLib
 
+import linuxtosh.modules
 from linuxtosh.cli import main
 from linuxtosh.core.cursors import NAME as CURSORS
 from linuxtosh.core.engine import describe
 from linuxtosh.core.folders import icon_name
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
-from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, dock,
-                               dock_size, firefox, firefox_profiles, folder_choice, font, icons,
+from linuxtosh.modules import (DOCK, FIREFOX_CSS, FOLDERS, INTERFACE, MODULES, WINDOWS, _options, available, bar, dock,
+                               dock_size, firefox, firefox_profiles, folder_choice, font, glass_choice, icons,
                                magnify_choice, pointer, speed_choice, style_choice, window_radius, windows)
 
 
@@ -286,6 +287,28 @@ def test_magnify_is_remembered_and_broken_file_is_ignored(engine):
     assert magnify_choice() == "minimo"
     assert engine.restore(overwrite=lambda _target: True).complete
     assert not os.path.exists(options.path)
+
+
+def test_glass_is_remembered_and_reaches_the_dock(engine):
+    options, opacity = _options("vidro.json"), Setting(DOCK, "background-opacity")
+    assert glass_choice() == "quase"
+    assert dock()[opacity] == "0.85"
+    for choice, value in (("solido", "1.0"), ("translucido", "0.75")):
+        engine.apply("barra", {options: bar(choice)[options]})
+        assert glass_choice() == choice
+        assert bar()[options] == bar(choice)[options]
+        assert dock()[opacity] == value
+    with open(options.path, "w") as file:
+        file.write('{"vidro": "fosco"}')
+    assert glass_choice() == "quase"
+    assert engine.restore(overwrite=lambda _target: True).complete
+    assert not os.path.exists(options.path)
+
+
+def test_every_extension_script_is_installed():
+    source = os.path.join(os.path.dirname(linuxtosh.modules.__file__), "data", "extensao")
+    installed = {os.path.basename(target.path) for target in bar() if isinstance(target, File)}
+    assert set(os.listdir(source)) <= installed
 
 
 def test_dock_size_is_kept_when_only_the_magnify_changes(engine):

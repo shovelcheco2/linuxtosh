@@ -6,8 +6,9 @@ from functools import partial
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
-from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, ICON_STYLES, MAGNIFY, MODULES, NOTICES, RADII,
-                               SPEEDS, Changes, accent, accent_choice, dock, dock_size, firefox, icons, windows)
+from linuxtosh.modules import (ACCENTS, DOCK_SIZE, DOCK_SIZES, FOLDERS, GLASS, ICON_STYLES, MAGNIFY, MODULES, NOTICES,
+                               RADII, SPEEDS, Changes, accent, accent_choice, bar, dock, dock_size, firefox, icons,
+                               windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -87,12 +88,15 @@ def main(argv: list[str]) -> int:
         command.add_argument("--velocidade", choices=SPEEDS, help="velocidade da animação do aumento")
         command.add_argument("--tamanho", type=int, choices=DOCK_SIZES, metavar=f"{DOCK_SIZES[0]}-{DOCK_SIZES[-1]}",
                              help="tamanho dos ícones do dock, em px; sem isto, mantém o atual")
+        command.add_argument("--vidro", choices=GLASS,
+                             help="fundo da barra, dos menus, da Central e, com o módulo dock, do dock; "
+                                  "sem isto, mantém o atual")
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
     options = parser.parse_args(argv[1:])
     for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones"), ("estilo", "icones"), ("aumento", "dock"),
-                           ("tamanho", "dock"), ("velocidade", "dock")):
+                           ("tamanho", "dock"), ("velocidade", "dock"), ("vidro", "barra")):
         if getattr(options, option, None) and module not in options.modules:
             parser.error(f"--{option} só vale com o módulo {module}")
 
@@ -107,6 +111,8 @@ def main(argv: list[str]) -> int:
         modules["janelas"] = partial(windows, options.canto)
     if "firefox" in modules:
         modules["firefox"] = partial(firefox, options.canto)
+    if "barra" in modules:
+        modules["barra"] = partial(bar, options.vidro)
     if "icones" in modules:
         modules["icones"] = partial(icons, options.pastas, options.estilo)
     try:
@@ -115,7 +121,7 @@ def main(argv: list[str]) -> int:
             modules["cor"] = partial(accent, options.destaque or (accent_choice() if "cor" in applied else "azul"))
         if "dock" in modules:
             size = options.tamanho or (dock_size() if "dock" in applied else DOCK_SIZE)
-            modules["dock"] = partial(dock, options.aumento, size, options.velocidade)
+            modules["dock"] = partial(dock, options.aumento, size, options.velocidade, options.vidro)
         if options.command == "estado":
             return show_status(engine)
         if options.command == "previa":

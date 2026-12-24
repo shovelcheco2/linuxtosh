@@ -30,6 +30,7 @@ python3 -m linuxtosh aplicar cor icones seta janelas firefox botoes fonte dock b
 python3 -m linuxtosh aplicar janelas --canto 10    # 20 (padrão), 26 ou 10
 python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro --estilo padrao
 python3 -m linuxtosh aplicar dock --tamanho 44 --aumento minimo --velocidade normal
+python3 -m linuxtosh aplicar barra dock --vidro quase    # solido, quase (padrão) ou translucido
 python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
 python3 -m linuxtosh restaurar   # desfaz as alterações
 python3 -m pytest tests

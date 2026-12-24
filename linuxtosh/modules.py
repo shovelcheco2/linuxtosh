@@ -50,6 +50,8 @@ DOCK_SIZES = range(16, 65)
 # Em por cento do tamanho do ícone sob o ponteiro.
 MAGNIFY = {"desligado": 0, "minimo": 10, "leve": 20, "medio": 35, "grande": 50}
 ICON_STYLES = ("padrao", "tingido")
+# Opacidade do fundo do dock em cada nível; a das outras peças fica em vidro.js.
+GLASS = {"solido": "1.0", "quase": "0.85", "translucido": "0.75"}
 # Em milissegundos.
 SPEEDS = {"lenta": 300, "normal": 120, "rapida": 60}
 
@@ -102,11 +104,17 @@ def speed_choice() -> str:
     return _dock_choice("duracao", SPEEDS, "normal")
 
 
+def glass_choice() -> str:
+    current = _option("vidro.json", "vidro")
+    return current if current in GLASS else "quase"
+
+
 def dock_size() -> int:
     return int(Setting(DOCK, "dash-max-icon-size").read() or DOCK_SIZE)
 
 
-def dock(magnify: str | None = None, size: int = DOCK_SIZE, speed: str | None = None) -> Changes:
+def dock(magnify: str | None = None, size: int = DOCK_SIZE, speed: str | None = None,
+         glass: str | None = None) -> Changes:
     options = json.dumps({"aumento": MAGNIFY[magnify or magnify_choice()],
                           "duracao": SPEEDS[speed or speed_choice()]}) + "\n"
     return {
@@ -119,7 +127,7 @@ def dock(magnify: str | None = None, size: int = DOCK_SIZE, speed: str | None = 
         Setting(DOCK, "custom-theme-shrink"): "true",
         Setting(DOCK, "dash-max-icon-size"): str(size),
         Setting(DOCK, "transparency-mode"): "'FIXED'",
-        Setting(DOCK, "background-opacity"): "0.85",
+        Setting(DOCK, "background-opacity"): GLASS[glass or glass_choice()],
         Setting(DOCK, "click-action"): "'minimize'",
     }
 
@@ -245,14 +253,16 @@ def firefox(radius: int | None = None) -> Changes:
     return changes
 
 
-def bar() -> Changes:
+def bar(glass: str | None = None) -> Changes:
     source = os.path.join(DATA, "extensao")
     folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
     changes: Changes = {}
     for name in ("extension.js", "aumento.js", "central.js", "icones.js", "menus.js", "programas.js",
-                 "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css"):
+                 "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "vidro.js"):
         with open(os.path.join(source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
+    options = json.dumps({"vidro": glass or glass_choice()}) + "\n"
+    changes[_options("vidro.json")] = File.content(options.encode())
     changes[ShellExtension(EXTENSION)] = "ligada"
     return changes
 
@@ -331,7 +341,7 @@ NOTICES = {
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema. "
                "Os flatpaks ganham permissão para ler a pasta do tema.",
     "firefox": "O Firefox muda ao ser fechado e aberto de novo. Vale para todos os perfis dele.",
-    "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
+    "barra": "A barra aparece depois de sair da sessão e entrar de novo. Com ela na tela, o vidro muda na hora.",
     "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "O estilo tingido só funciona com a barra superior ligada. "
               "Na primeira vez, baixa cerca de 10 MB do projeto MacTahoe, no GitHub. "
