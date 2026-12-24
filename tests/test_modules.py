@@ -171,6 +171,18 @@ def test_firefox_leaves_clean_profile_clean(engine, firefox_profile):
     assert os.listdir(firefox_profile) == []
 
 
+def test_firefox_size_does_not_follow_the_text(engine, firefox_profile):
+    size = Setting(INTERFACE, "text-scaling-factor")
+    before = size.read()
+    size.write("0.5")
+    try:
+        engine.apply("firefox", firefox())
+        assert "--compensation: 2.0000;" in read(os.path.join(firefox_profile, "chrome", "linuxtosh.css"))
+        assert engine.preview("firefox", firefox()) == []
+    finally:
+        size.write(before)
+
+
 def test_firefox_keeps_user_files(engine, firefox_profile):
     chrome, choices = (os.path.join(firefox_profile, name) for name in ("chrome/userChrome.css", "user.js"))
     write(chrome, "#nav-bar { color: red; }")

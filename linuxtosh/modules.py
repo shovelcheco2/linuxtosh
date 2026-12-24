@@ -206,6 +206,11 @@ def available(module: str) -> bool:
 
 def _firefox_profile(profile: str, radius: int | None) -> Changes:
     changes = _themed(os.path.join(profile, "chrome"), "userChrome.css", "firefox.css", radius)
+    # O Firefox aplica o tamanho do texto do GNOME à janela inteira; os outros apps, só às letras.
+    theme = File(os.path.join(profile, "chrome", "linuxtosh.css"))
+    scale = float(Setting(INTERFACE, "text-scaling-factor").read() or 1)
+    css = base64.b64decode(changes[theme]["conteudo"])
+    changes[theme] = File.content(css.replace(b"--compensation: 1;", b"--compensation: %.4f;" % (1 / scale)))
     choices = File(os.path.join(profile, "user.js"))
     current = choices.read() or File.content(b"")
     saved = File(os.path.join(profile, "prefs.js")).read() or File.content(b"")

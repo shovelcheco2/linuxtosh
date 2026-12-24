@@ -1,6 +1,7 @@
 /* O Firefox só deixa este arquivo vencer o tema dele com !important. */
 :root {
   --window-radius: 20px;
+  --compensation: 1;
 }
 
 /* Com um tema instalado no Firefox, as cores continuam sendo as dele. */
@@ -24,20 +25,20 @@
     &,
     & body,
     & dialog::backdrop {
-      border-radius: var(--window-radius) !important;
+      border-radius: calc(var(--window-radius) * var(--compensation)) !important;
     }
   }
 }
 
 .titlebar-buttonbox {
-  --titlebar-button-size: 12px !important;
-  --titlebar-button-spacing: 4px !important;
-  --titlebar-button-end-spacing: 4px !important;
+  --titlebar-button-size: calc(12px * var(--compensation)) !important;
+  --titlebar-button-spacing: calc(4px * var(--compensation)) !important;
+  --titlebar-button-end-spacing: calc(4px * var(--compensation)) !important;
 }
 
 @media (-moz-gtk-csd-reversed-placement) {
   .titlebar-buttonbox-container {
-    margin-inline: 8px 4px !important;
+    margin-inline: calc(8px * var(--compensation)) calc(4px * var(--compensation)) !important;
   }
 
   .titlebar-spacer[type="pre-tabs"] {
@@ -46,7 +47,7 @@
 }
 
 .titlebar-button > .toolbarbutton-icon {
-  background-size: 8px !important;
+  background-size: calc(8px * var(--compensation)) !important;
   color: transparent !important;
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%) !important;
 }
