@@ -83,23 +83,95 @@
   color: inherit;
 }
 
-#dashtodockContainer.bottom.shrink #dash .dash-background {
-  border-radius: 20px;
+/* Em "em" porque dock.js põe na dock uma fonte do tamanho do ícone. */
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-background {
+  margin: 0 0 5px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 0.42em;
+  background-color: rgb(44, 46, 58);
 }
 
-#dashtodockContainer.bottom.shrink #dash .dash-item-container {
+.linuxtosh-raiz-claro #dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-background {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgb(236, 238, 244);
+}
+
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock #dashtodockDashContainer {
+  padding: 0 0.14em;
+}
+
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container {
   margin: 0;
 }
 
-#dashtodockContainer.bottom.shrink #dash .dash-item-container .app-well-app,
-#dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-tile,
-#dashtodockContainer.bottom.shrink #dash .dash-item-container .show-apps {
-  padding-left: 0;
-  padding-right: 0;
+/* A borda invisível leva o clique até a beira da tela, abaixo da dock. */
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .overview-tile,
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .show-apps {
+  padding: 0.15em 0;
+  border-bottom: 5px solid transparent;
 }
 
-#dashtodockContainer.bottom.shrink #dash .dash-item-container .overview-icon {
-  padding: 3px;
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .overview-icon {
+  padding: 0.08em;
+}
+
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .overview-tile .overview-icon,
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .overview-tile:hover .overview-icon,
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .overview-tile.focused .overview-icon,
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .show-apps .overview-icon,
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .show-apps:hover .overview-icon {
+  background-color: transparent;
+}
+
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-item-container .overview-tile .app-grid-running-dot {
+  width: 4px;
+  height: 4px;
+  margin-bottom: 0;
+  border-radius: 2px;
+  background-color: rgba(255, 255, 255, 0.85);
+  offset-y: 0.08em;
+}
+
+.linuxtosh-raiz-claro #dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .overview-tile .app-grid-running-dot {
+  background-color: rgba(0, 0, 0, 0.7);
+}
+
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-separator {
+  margin: 0 0.27em 5px;
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.linuxtosh-raiz-claro #dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .dash-separator {
+  background-color: rgba(0, 0, 0, 0.22);
+}
+
+#dashtodockContainer.bottom.shrink #dash.linuxtosh-dock .notification-badge {
+  border: none;
+  background-color: rgb(255, 59, 48);
+  box-shadow: none;
+}
+
+/* Vai na cópia do aumento, fora da dock, onde a regra do Ubuntu não chega. */
+.linuxtosh-contador {
+  padding: 0.2em 0.5em;
+  border-radius: 1em;
+  background-color: rgb(255, 59, 48);
+  color: white;
+  font-weight: bold;
+  text-align: center;
+}
+
+.dash-label.bottom.shrink {
+  margin-bottom: 6px;
+  padding: 4px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(44, 46, 58, 0.96);
+}
+
+.linuxtosh-raiz-claro .dash-label.bottom.shrink {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(243, 244, 248, 0.97);
+  color: rgba(0, 0, 0, 0.85);
 }
 
 .linuxtosh-controle .quick-settings,
@@ -594,4 +666,15 @@
 .linuxtosh-programas-vazio {
   padding-top: 70px;
   font-size: 13px;
+}
+
+.notification-banner {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background-color: rgba(44, 46, 58, 0.96);
+}
+
+.linuxtosh-raiz-claro .notification-banner {
+  border-color: rgba(255, 255, 255, 0.7);
+  background-color: rgba(243, 244, 248, 0.97);
 }

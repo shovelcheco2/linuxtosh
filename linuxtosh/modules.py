@@ -123,7 +123,7 @@ def dock(magnify: str | None = None, size: int = DOCK_SIZE, speed: str | None = 
         Setting(DOCK, "extend-height"): "false",
         Setting(DOCK, "show-apps-at-top"): "true",
         Setting(DOCK, "show-trash"): "true",
-        Setting(DOCK, "running-indicator-style"): "'DOT'",
+        Setting(DOCK, "running-indicator-style"): "'DEFAULT'",
         Setting(DOCK, "custom-theme-shrink"): "true",
         Setting(DOCK, "dash-max-icon-size"): str(size),
         Setting(DOCK, "transparency-mode"): "'FIXED'",
@@ -257,7 +257,7 @@ def bar(glass: str | None = None) -> Changes:
     source = os.path.join(DATA, "extensao")
     folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
     changes: Changes = {}
-    for name in ("extension.js", "aumento.js", "central.js", "icones.js", "menus.js", "programas.js",
+    for name in ("extension.js", "aumento.js", "central.js", "dock.js", "icones.js", "menus.js", "programas.js",
                  "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css", "vidro.js"):
         with open(os.path.join(source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())

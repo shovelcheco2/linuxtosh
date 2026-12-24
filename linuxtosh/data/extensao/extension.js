@@ -15,6 +15,7 @@ import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.j
 
 import {DockMagnifier} from './aumento.js';
 import {Agenda, Central} from './central.js';
+import {DockStyle} from './dock.js';
 import {IconKeeper, UniformIcons} from './icones.js';
 import {ProgramMenus} from './menus.js';
 import {Programs} from './programas.js';
@@ -99,6 +100,7 @@ export default class LinuxtoshExtension extends Extension {
         this._agenda = new Agenda(dateMenu);
         this._iconKeeper = new IconKeeper();
         this._uniformIcons = new UniformIcons();
+        this._dockStyle = new DockStyle();
         this._magnifier = new DockMagnifier();
         this._programs = new Programs();
         this._glass = new Glass(this.dir);
@@ -151,10 +153,12 @@ export default class LinuxtoshExtension extends Extension {
         this._iconKeeper.destroy();
         this._programs.destroy();
         this._magnifier.destroy();
+        this._dockStyle.destroy();
         this._glass.destroy();
         this._glass = null;
         this._uniformIcons.destroy();
         this._central = this._agenda = this._iconKeeper = this._uniformIcons = this._magnifier = null;
+        this._dockStyle = null;
         this._programs = null;
         if (this._clockIdle)
             GLib.source_remove(this._clockIdle);

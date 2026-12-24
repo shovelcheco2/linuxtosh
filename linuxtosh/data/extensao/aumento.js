@@ -1,6 +1,7 @@
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -54,7 +55,9 @@ class DockWave {
         const children = [dash._showAppsIcon, ...dash._box.get_children()].filter(item => item?.visible);
         return children.map(item => {
             const texture = (item.child?.icon ?? item.icon)?.icon ?? null;
-            return {item, texture, app: item.child?.app ?? null};
+            const badge = item.child?._iconContainer?.get_children().find(
+                actor => actor.child?.has_style_class_name?.('notification-badge'))?.child ?? null;
+            return {item, texture, badge, app: item.child?.app ?? null};
         });
     }
 
@@ -84,6 +87,22 @@ class DockWave {
             this._layer.add_child(entry.copy);
             entry.texture.opacity = 0;
         }
+        // Depois de todos os ícones, para o vizinho aumentado não cobrir o contador.
+        for (const entry of entries.filter(({badge}) => badge)) {
+            // Um clone sairia com a borda serrilhada.
+            entry.badgeCopy = new St.Label({
+                style_class: 'linuxtosh-contador', style: entry.badge.style,
+                width: entry.badge.width, height: entry.badge.height,
+            });
+            entry.badge.bind_property('text', entry.badgeCopy, 'text', GObject.BindingFlags.SYNC_CREATE);
+            this._layer.add_child(entry.badgeCopy);
+            entry.badge.opacity = 0;
+            entry.badge.connectObject('destroy', () => {
+                entry.badge = undefined;
+                entry.badgeCopy.destroy();
+                entry.badgeCopy = null;
+            }, this._layer);
+        }
         this._dock.dash.add_style_class_name('linuxtosh-aumento');
     }
 
@@ -98,8 +117,8 @@ class DockWave {
         }
         const entries = this._read();
         const same = this._layer && entries.length === this._entries.length &&
-            entries.every(({item, texture}, i) =>
-                item === this._entries[i].item && texture === this._entries[i].texture);
+            entries.every((entry, i) =>
+                ['item', 'texture', 'badge'].every(key => entry[key] === this._entries[i][key]));
         if (!same)
             this._build(entries);
 
@@ -114,7 +133,8 @@ class DockWave {
             entry.scale = 1 + this._owner.amount * strength * wave;
         }
 
-        // Quanto cada ponto se afasta do ponteiro; o ponto sob ele não sai do lugar, então o clique acerta o ícone visto.
+        // Quanto cada ponto se afasta do ponteiro; o ponto sob ele não sai do lugar, então o clique acerta o
+        // ícone visto.
         const shift = point => {
             const [from, to] = [Math.min(point, this._x), Math.max(point, this._x)];
             const extra = icons.reduce((sum, {x, width, scale}) =>
@@ -133,7 +153,16 @@ class DockWave {
             const size = entry.width * entry.scale;
             const rise = entry.height * (entry.scale - 1);
             copy.set_scale(size / entry.copySize, size / entry.copySize);
-            copy.set_position(center + moved - size / 2, entry.y - rise);
+            const [left, top] = [center + moved - size / 2, entry.y - rise];
+            copy.set_position(left, top);
+            if (entry.badgeCopy) {
+                // O número ampliado sai borrado: só o centro acompanha o ícone, em pixel inteiro.
+                const [x, y] = entry.badge.get_transformed_position();
+                const [halfWidth, halfHeight] = [entry.badge.width / 2, entry.badge.height / 2];
+                entry.badgeCopy.set_position(
+                    Math.round(left + (x - moved - entry.x + halfWidth) * entry.scale - halfWidth),
+                    Math.round(top + (y - entry.y + halfHeight) * entry.scale - halfHeight));
+            }
             if (item.label)
                 item.label.translation_y = -rise;
         }
@@ -149,10 +178,12 @@ class DockWave {
     _clear() {
         if (!this._layer)
             return;
-        for (const {item, texture} of this._entries) {
+        for (const {item, texture, badge} of this._entries) {
             item.translation_x = 0;
             if (texture)
                 texture.opacity = 255;
+            if (badge)
+                badge.opacity = 255;
             if (item.label)
                 item.label.translation_y = 0;
         }
