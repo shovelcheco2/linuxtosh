@@ -1,4 +1,5 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import Pango from 'gi://Pango';
@@ -127,26 +128,18 @@ class ProgramsPanel {
             hint_text: 'Buscar programas',
             primary_icon: new St.Icon({icon_name: 'system-search-symbolic'}),
             x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
         });
         this._entry.clutter_text.connect('text-changed', () => {
             if (this._entry.text)
                 this._category = ALL;
             this._filter();
         });
-        this._bar = new St.BoxLayout({
-            style_class: 'linuxtosh-programas-barra',
-            reactive: true,
-            x_align: Clutter.ActorAlign.CENTER,
-        });
-        this._bar.add_child(this._entry);
-        this._panel.add_child(this._bar);
-
         this._results = new St.BoxLayout({
             style_class: 'linuxtosh-programas-painel',
             orientation: Clutter.Orientation.VERTICAL,
             reactive: true,
         });
+        this._results.add_child(this._entry);
         this._panel.add_child(this._results);
 
         this._pills = new St.BoxLayout({style_class: 'linuxtosh-programas-filtros'});
@@ -351,7 +344,7 @@ class ProgramsPanel {
         const type = event.type();
         if (type === Clutter.EventType.BUTTON_PRESS || type === Clutter.EventType.TOUCH_BEGIN) {
             const target = global.stage.get_event_actor(event);
-            if (this._bar.contains(target) || this._results.contains(target))
+            if (this._results.contains(target))
                 return Clutter.EVENT_PROPAGATE;
             this.close();
             return Clutter.EVENT_STOP;
@@ -540,6 +533,7 @@ export class Programs {
         this.panel = new ProgramsPanel();
         this._injections = new InjectionManager();
         this._idle = 0;
+        this._a11y = new Gio.Settings({schema_id: 'org.gnome.desktop.a11y.keyboard'});
         const programs = this;
         this._injections.overrideMethod(Overview.prototype, 'show', original => function (state, ...rest) {
             if (state === ControlsState.APP_GRID && !this.isDummy && !this.visible) {
@@ -567,6 +561,18 @@ export class Programs {
             if (this._waiting)
                 this.panel.open();
             this._waiting = false;
+        }, this);
+
+        this._shellSuper = GObject.signal_handler_find(global.display, {signalId: 'overlay-key'});
+        if (this._shellSuper)
+            GObject.signal_handler_block(global.display, this._shellSuper);
+        global.display.connectObject('overlay-key', () => {
+            if (this._a11y.get_boolean('stickykeys-enable'))
+                return;
+            if (Main.overview.visible)
+                Main.overview.hide();
+            else
+                this.panel.toggle();
         }, this);
     }
 
@@ -600,6 +606,9 @@ export class Programs {
             GLib.source_remove(this._idle);
         this._injections.clear();
         Main.overview.disconnectObject(this);
+        global.display.disconnectObject(this);
+        if (this._shellSuper)
+            GObject.signal_handler_unblock(global.display, this._shellSuper);
         this.panel.destroy();
     }
 }
