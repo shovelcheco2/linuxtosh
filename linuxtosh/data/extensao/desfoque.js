@@ -9,9 +9,11 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 const RADIUS = 18;
 const MARGIN = RADIUS * 2;
 const MAX_SHAPES = 32;
-const SHAPES = ['linuxtosh-peca', 'linuxtosh-voltar', 'quick-toggle-menu'];
 // Quanto do fundo aparece e quanto de claridade se soma a ele, para o texto continuar legível.
-const TINTS = {dark: [0.66, 0.10], light: [0.4, 0.56]};
+const TILE_TINTS = {dark: [0.66, 0.10], light: [0.4, 0.56]};
+
+// Menu é quase só texto: o fundo aparece menos que nas peças.
+const MENU_TINTS = {dark: [0.4, 0.12], light: [0.26, 0.7]};
 
 const DECLARATIONS = `
 uniform sampler2D tex;
@@ -46,7 +48,11 @@ float bend = clamp(1.0 + away / 11.0, 0.0, 1.0);
 vec4 behind = texture2D(tex, (point - outward * bend * bend * 16.0 + 2.0) / (area + 3.0));
 vec3 color = behind.rgb / max(behind.a, 0.004);
 float grey = dot(color, vec3(0.299, 0.587, 0.114));
-color = clamp(mix(vec3(grey), color, 1.15), 0.0, 1.0) * tint.x + tint.y;
+color = clamp(mix(vec3(grey), color, 1.15), 0.0, 1.0);
+// Sobre janela clara, o texto branco sumiria.
+if (tint.y < 0.5)
+    color *= 1.0 - 0.45 * smoothstep(0.45, 1.0, grey);
+color = color * tint.x + tint.y;
 float line = smoothstep(-1.7, -0.7, away);
 color = mix(color, vec3(1.0), line * mix(0.10, 0.62, outward.y * outward.y));
 color += 0.05 * bend * bend;
@@ -80,11 +86,13 @@ class LinuxtoshShapes extends Shell.GLSLEffect {
 });
 
 // O desfoque do Shell só faz retângulos; aqui ele é recortado no contorno das peças que estão por cima.
-export const Backdrop = GObject.registerClass(
+const Backdrop = GObject.registerClass(
 class LinuxtoshBackdrop extends St.Widget {
-    _init(pieces) {
+    _init(pieces, classes, tints) {
         super._init({width: 0, height: 0, x_expand: true, y_expand: true, visible: false});
         this._pieces = pieces;
+        this._classes = classes;
+        this._tints = tints;
         this._shapes = new Shapes();
         this.add_effect(this._shapes);
         this._blurred = new Clutter.Actor({clip_to_allocation: true});
@@ -163,16 +171,60 @@ class LinuxtoshBackdrop extends St.Widget {
         const visit = actor => {
             if (!actor.mapped || shapes.length === MAX_SHAPES)
                 return;
-            if (SHAPES.some(name => actor.has_style_class_name?.(name))) {
+            if (this._classes.some(name => actor.has_style_class_name?.(name))) {
                 const [left, top] = actor.get_transformed_position();
                 const [w, h] = actor.get_transformed_size();
-                shapes.push([left - x, top - y, w, h].map(Math.round));
-                radii.push(Math.min(actor.get_theme_node().get_border_radius(St.Corner.TOPLEFT), w / 2, h / 2));
+                // 1 px para dentro, para o contorno caber sem ser cortado.
+                shapes.push([left - x + 1, top - y + 1, w - 2, h - 2].map(Math.round));
+                radii.push(Math.min(actor.get_theme_node().get_border_radius(St.Corner.TOPLEFT), w / 2, h / 2) - 1);
                 return;
             }
             actor.get_children().forEach(visit);
         };
         visit(this._pieces);
-        this._shapes.update([width, height], shapes, radii, TINTS[Main.getStyleVariant()] ?? TINTS.dark);
+        this._shapes.update([width, height], shapes, radii, this._tints[Main.getStyleVariant()] ?? this._tints.dark);
     }
 });
+
+class BlurBehind {
+    constructor(menu, content, glass, classes, tints) {
+        this._menu = menu;
+        this._content = content;
+        this._glass = glass;
+        this._parent = content.get_parent();
+        this._parent.remove_child(content);
+        this._backdrop = new Backdrop(content, classes, tints);
+        this._layers = new St.Widget({layout_manager: new Clutter.BinLayout()});
+        this._layers.add_child(this._backdrop);
+        this._layers.add_child(content);
+        this._parent.add_child(this._layers);
+        // Fechando, o menu ainda aparece até o fim da animação.
+        menu.actor.connectObject('notify::mapped', () => this._sync(), this._backdrop);
+        this._sync();
+    }
+
+    _sync() {
+        const blurred = this._menu.actor.mapped && this._glass.blurs;
+        this._content[blurred ? 'add_style_class_name' : 'remove_style_class_name']('linuxtosh-desfocada');
+        this._backdrop[blurred ? 'start' : 'stop']();
+    }
+
+    destroy() {
+        this._layers.remove_child(this._content);
+        this._layers.destroy();
+        this._parent.add_child(this._content);
+        this._content.remove_style_class_name('linuxtosh-desfocada');
+    }
+}
+
+export function blurMenu(menu, glass) {
+    return new BlurBehind(menu, menu.box, glass, ['popup-menu-content'], MENU_TINTS);
+}
+
+export function blurTiles(menu, content, glass, classes) {
+    return new BlurBehind(menu, content, glass, classes, TILE_TINTS);
+}
+
+export function blurCards(menu, glass, classes) {
+    return new BlurBehind(menu, menu.box, glass, classes, MENU_TINTS);
+}

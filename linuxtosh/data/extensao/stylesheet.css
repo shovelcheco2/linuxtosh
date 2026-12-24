@@ -887,3 +887,13 @@
 .linuxtosh-central.linuxtosh-desfocada.linuxtosh-claro .linuxtosh-redonda:checked {
   background-color: st-darken(-st-accent-color, 6%);
 }
+
+.linuxtosh-menu .popup-menu-content.linuxtosh-desfocada,
+.linuxtosh-agenda .linuxtosh-desfocada .calendar,
+.linuxtosh-agenda .linuxtosh-desfocada .events-button,
+.linuxtosh-agenda .linuxtosh-desfocada .world-clocks-button,
+.linuxtosh-agenda .linuxtosh-desfocada .weather-button {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}

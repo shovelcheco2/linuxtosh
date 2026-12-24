@@ -9,6 +9,8 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import {blurMenu} from './desfoque.js';
+
 // Nestes, Ctrl+C e Ctrl+Z interrompem o que está rodando. O Herdr não se declara como terminal.
 const TERMINALS = ['herdr-app.desktop'];
 
@@ -339,7 +341,8 @@ class BarMenu extends PanelMenu.Button {
 });
 
 export class ProgramMenus {
-    constructor(uuid, firstIndex) {
+    constructor(uuid, firstIndex, glass) {
+        this._glass = glass;
         this._uuid = uuid;
         this._firstIndex = firstIndex;
         this._buttons = [];
@@ -399,6 +402,7 @@ export class ProgramMenus {
             return (now[index]?.title === title ? now[index] : this._menus[index]).sections;
         });
         button.menu.actor.add_style_class_name('linuxtosh-menu');
+        blurMenu(button.menu, this._glass);
         if (!index)
             button.label.add_style_class_name('linuxtosh-app');
         button.menu.connect('open-state-changed', (_menu, open) => {

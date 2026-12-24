@@ -13,6 +13,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
+import {blurMenu} from './desfoque.js';
 import {DockMagnifier} from './aumento.js';
 import {Agenda, Central} from './central.js';
 import {DockStyle} from './dock.js';
@@ -101,9 +102,9 @@ export default class LinuxtoshExtension extends Extension {
         this._glass = new Glass(this.dir);
         const {_mediaSource: media} = dateMenu._messageList._messageView;
         this._central = new Central(quickSettings, media, this.dir, this._glass);
-        this._indicators = new Indicators(this.uuid, quickSettings, this._central,
+        this._indicators = new Indicators(this.uuid, quickSettings, this._central, this._glass,
             new Gio.FileIcon({file: this.dir.get_child('central-symbolic.svg')}));
-        this._agenda = new Agenda(dateMenu);
+        this._agenda = new Agenda(dateMenu, this._glass);
         this._iconKeeper = new IconKeeper();
         this._uniformIcons = new UniformIcons();
         this._dockStyle = new DockStyle();
@@ -117,9 +118,10 @@ export default class LinuxtoshExtension extends Extension {
         Main.sessionMode.connectObject('updated', () => this._arrange(), this);
         this._arrange();
 
-        this._programMenus = new ProgramMenus(this.uuid, 1);
+        this._programMenus = new ProgramMenus(this.uuid, 1, this._glass);
         this._system = new SystemButton(this._icon(), this._programMenus.focus);
         this._system.menu.actor.add_style_class_name('linuxtosh-menu');
+        blurMenu(this._system.menu, this._glass);
         panel.addToStatusArea(this.uuid, this._system, 0, 'left');
 
         // Outras extensões põem ícones depois ou devolvem o relógio ao começo da caixa.

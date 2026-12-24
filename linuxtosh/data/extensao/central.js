@@ -9,7 +9,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {PopupAnimation} from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import {Slider} from 'resource:///org/gnome/shell/ui/slider.js';
 
-import {Backdrop} from './desfoque.js';
+import {blurCards, blurTiles} from './desfoque.js';
 
 const PINNED_SLOTS = 6;
 const HIDE_OTHERS = 'linuxtosh-ocultar-outros';
@@ -117,7 +117,6 @@ class Circle extends St.Button {
 export class Central {
     constructor(quickSettings, mediaSource, dir, glass) {
         this._dir = dir;
-        this._glass = glass;
         this._settings = quickSettings;
         this._media = mediaSource;
         this._menu = quickSettings.menu;
@@ -132,31 +131,15 @@ export class Central {
             style_class: 'linuxtosh-central',
             orientation: Clutter.Orientation.VERTICAL,
         });
-        this._backdrop = new Backdrop(this._box);
-        this._layers = new St.Widget({layout_manager: new Clutter.BinLayout()});
-        this._layers.add_child(this._backdrop);
-        this._layers.add_child(this._box);
-        this._menu.box.add_child(this._layers);
+        this._menu.box.add_child(this._box);
+        this._blur = blurTiles(this._menu, this._box, glass,
+            ['linuxtosh-peca', 'linuxtosh-voltar', 'quick-toggle-menu']);
         this._openId = this._menu.connect('open-state-changed', (_menu, open) => {
             if (open)
                 this._show('central');
-            this._syncBackdrop();
         });
-        // Fechando, o menu ainda aparece até o fim da animação.
-        this._closedId = this._menu.actor.connect('notify::mapped', () => this._syncBackdrop());
         St.Settings.get().connectObject('notify::color-scheme', () => syncStyle(this._box), this);
         this._show('central');
-    }
-
-    _syncBackdrop() {
-        const blurred = this._menu.actor.mapped && this._glass.blurs;
-        if (blurred) {
-            this._box.add_style_class_name('linuxtosh-desfocada');
-            this._backdrop.start();
-        } else {
-            this._box.remove_style_class_name('linuxtosh-desfocada');
-            this._backdrop.stop();
-        }
     }
 
     _show(page) {
@@ -489,11 +472,11 @@ export class Central {
         this._menu.close(PopupAnimation.NONE);
         this._returnDetail();
         this._menu.disconnect(this._openId);
-        this._menu.actor.disconnect(this._closedId);
         St.Settings.get().disconnectObject(this);
         this._media.disconnectObject(this);
         this._watched.forEach(item => item.disconnectObject(this));
-        this._layers.destroy();
+        this._blur.destroy();
+        this._box.destroy();
         delete this._menu._setDimmed;
         this._menu._grid.show();
         for (const constraint of this._menu._overlay.get_constraints()) {
@@ -506,12 +489,15 @@ export class Central {
 }
 
 export class Agenda {
-    constructor(dateMenu) {
+    constructor(dateMenu, glass) {
         this._dateMenu = dateMenu;
         this._messages = dateMenu._messageList;
         this._area = this._messages.get_parent();
         this._area.orientation = Clutter.Orientation.VERTICAL;
         dateMenu.menu.actor.add_style_class_name('linuxtosh-agenda');
+        // As notificações se empilham e, transparentes, mostrariam o texto umas das outras.
+        this._blur = blurCards(dateMenu.menu, glass,
+            ['calendar', 'events-button', 'world-clocks-button', 'weather-button']);
         dateMenu._date.hide();
         this._clocks = dateMenu._clocksItem;
         const sync = () => {
@@ -536,6 +522,7 @@ export class Agenda {
         const {menu} = this._dateMenu;
         menu.close(PopupAnimation.NONE);
         menu.disconnect(this._openId);
+        this._blur.destroy();
         this._messages._messageView.disconnectObject(this);
         this._messages.show();
         this._dateMenu._date.show();

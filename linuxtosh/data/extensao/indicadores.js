@@ -10,6 +10,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import {borrowList, press, sliderRow, syncStyle} from './central.js';
+import {blurMenu} from './desfoque.js';
 
 // Entrar num pai novo mostra o ator, mesmo que estivesse escondido.
 function move(actor, newParent, next = null) {
@@ -177,7 +178,8 @@ function batteryState({State: state, TimeToEmpty: empty, TimeToFull: full}) {
 }
 
 export class Indicators {
-    constructor(uuid, quickSettings, central, icon) {
+    constructor(uuid, quickSettings, central, glass, icon) {
+        this._glass = glass;
         this._uuid = uuid;
         this._settings = quickSettings;
         this._central = central;
@@ -231,6 +233,7 @@ export class Indicators {
 
     _add(role, title, actor) {
         const button = new StatusButton(title, this._central);
+        blurMenu(button.menu, this._glass);
         if (actor) {
             this._loans.take(actor, button.box);
             this._showWith(actor, button);
