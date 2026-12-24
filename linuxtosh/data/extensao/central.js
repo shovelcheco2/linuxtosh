@@ -392,7 +392,7 @@ export class Central {
                 ? 'media-playback-pause-symbolic' : 'media-playback-start-symbolic';
             for (const [actor, enabled] of [[previous, player?.canGoPrevious], [play, player], [next, player?.canGoNext]]) {
                 actor.reactive = Boolean(enabled);
-                actor.opacity = enabled ? 255 : 110;
+                actor.opacity = enabled ? 255 : 140;
             }
         };
         this._media.connectObject('player-added', sync, 'player-removed', sync, this);

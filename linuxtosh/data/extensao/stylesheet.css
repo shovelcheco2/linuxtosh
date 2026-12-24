@@ -24,6 +24,10 @@
   -minimum-hpadding: 5px;
 }
 
+#panel.linuxtosh .panel-button:focus {
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
 #panel.linuxtosh .linuxtosh-app {
   font-weight: bold;
 }
@@ -112,6 +116,7 @@
 }
 
 .linuxtosh-estado .linuxtosh-valor,
+.linuxtosh-estado .device-subtitle,
 .linuxtosh-estado .popup-status-menu-item,
 .linuxtosh-estado .popup-inactive-menu-item {
   color: rgba(255, 255, 255, 0.72);
@@ -123,6 +128,7 @@
 }
 
 .linuxtosh-claro .linuxtosh-valor,
+.linuxtosh-claro .device-subtitle,
 .linuxtosh-claro .popup-status-menu-item,
 .linuxtosh-claro .popup-inactive-menu-item {
   color: rgba(0, 0, 0, 0.65);
@@ -467,9 +473,9 @@
 }
 
 .linuxtosh-claro .linuxtosh-regua-linha .slider {
-  color: -st-accent-color;
+  color: st-darken(-st-accent-color, 6%);
   -barlevel-background-color: rgba(0, 0, 0, 0.16);
-  -barlevel-active-background-color: -st-accent-color;
+  -barlevel-active-background-color: st-darken(-st-accent-color, 6%);
 }
 
 .linuxtosh-voltar {

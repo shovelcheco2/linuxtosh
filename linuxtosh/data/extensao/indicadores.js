@@ -255,7 +255,7 @@ export class Indicators {
         row.follow(focus.quickSettingsItems[0]);
         button.menu.addMenuItem(row);
         button.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
-        button.menu.addSettingsAction('Ajustes de Notificações', 'gnome-notifications-panel.desktop');
+        button.menu.addSettingsAction('Configurações de notificações', 'gnome-notifications-panel.desktop');
     }
 
     _addSound(role, title, actor, listTitle) {
@@ -282,7 +282,7 @@ export class Indicators {
         state.add_style_class_name('linuxtosh-secao');
         const profiles = this._settings._powerProfiles?.quickSettingsItems[0];
         button.addList(() => profiles?.visible ? profiles : null);
-        const settings = button.menu.addSettingsAction('Ajustes de Energia', 'gnome-power-panel.desktop');
+        const settings = button.menu.addSettingsAction('Configurações de energia', 'gnome-power-panel.desktop');
         button.refresh = () => {
             level.text = powerToggle.title ?? '';
             state.label.text = batteryState(powerToggle._proxy);
