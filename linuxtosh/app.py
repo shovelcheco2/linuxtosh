@@ -13,8 +13,8 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 from linuxtosh.core.engine import ApplyError, Engine, Step, describe, fingerprint
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import File, IconTheme, ShellExtension, Target, TargetError
-from linuxtosh.modules import (ACCENTS, FOLDERS, MODULES, NOTICES, RADII, accent, accent_choice, folder_choice, icons,
-                               window_radius, windows)
+from linuxtosh.modules import (ACCENTS, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, accent, accent_choice, dock,
+                               folder_choice, icons, magnify_choice, window_radius, windows)
 
 APP_ID = "io.github.shovelcheco2.Linuxtosh"
 ERRORS = (ApplyError, RegistryError, TargetError)
@@ -29,6 +29,7 @@ TITLES = {
     "dock": ("Dock", "Embaixo, centralizado e com a lixeira"),
 }
 RADIUS_NAMES = {20: "Golden Gate (20 px)", 26: "Tahoe (26 px)", 10: "Clássico (10 px)"}
+MAGNIFY_NAMES = {"desligado": "Desligado", "minimo": "Bem pequeno", "leve": "Leve", "medio": "Médio", "grande": "Grande"}
 
 LABELS = {
     "accent-color": "Cor de destaque",
@@ -88,6 +89,8 @@ class Window(Adw.ApplicationWindow):
                 self.accent = self._choice(looks, row, "Cor", [name.capitalize() for name in ACCENTS])
             elif module == "icones":
                 self.folders = self._choice(looks, row, "Cor das pastas", [name.capitalize() for name in FOLDERS])
+            elif module == "dock":
+                self.magnify = self._choice(looks, row, "Aumento ao passar o mouse", [MAGNIFY_NAMES[name] for name in MAGNIFY])
 
         self.undo = Adw.ButtonRow(title="Restaurar tudo ao original")
         self.undo.add_css_class("destructive-action")
@@ -128,6 +131,7 @@ class Window(Adw.ApplicationWindow):
             self.radius.set_selected(RADII.index(window_radius()))
             self.accent.set_selected(list(ACCENTS).index(accent_choice() if "cor" in self.applied else "azul"))
             self.folders.set_selected(list(FOLDERS).index(folder_choice()))
+            self.magnify.set_selected(list(MAGNIFY).index(magnify_choice()))
         except ERRORS as error:
             self._alert("Não foi possível ler o estado", str(error))
         for module, row in self.switches.items():
@@ -142,6 +146,8 @@ class Window(Adw.ApplicationWindow):
             return partial(accent, list(ACCENTS)[self.accent.get_selected()])
         if module == "icones":
             return partial(icons, list(FOLDERS)[self.folders.get_selected()])
+        if module == "dock":
+            return partial(dock, list(MAGNIFY)[self.magnify.get_selected()])
         return MODULES[module]
 
     def pending(self) -> list[Change]:

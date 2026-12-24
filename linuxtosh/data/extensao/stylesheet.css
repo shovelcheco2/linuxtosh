@@ -372,3 +372,7 @@
   background-color: #ff453a;
   color: white;
 }
+
+#dash.linuxtosh-aumento .overview-icon {
+  background-color: transparent;
+}

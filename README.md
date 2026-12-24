@@ -29,6 +29,7 @@ python3 -m linuxtosh previa cor icones janelas botoes fonte dock barra    # most
 python3 -m linuxtosh aplicar cor icones janelas botoes fonte dock barra
 python3 -m linuxtosh aplicar janelas --canto 10    # 20 (padrão), 26 ou 10
 python3 -m linuxtosh aplicar cor icones --destaque azul --pastas claro
+python3 -m linuxtosh aplicar dock --aumento minimo    # desligado, minimo, leve, medio ou grande
 python3 -m linuxtosh estado      # lista o que o Linuxtosh alterou
 python3 -m linuxtosh restaurar   # desfaz as alterações
 python3 -m pytest tests

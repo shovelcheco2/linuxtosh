@@ -13,6 +13,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 import * as SystemActions from 'resource:///org/gnome/shell/misc/systemActions.js';
 
+import {DockMagnifier} from './aumento.js';
 import {Agenda, Central} from './central.js';
 import {IconKeeper, UniformIcons} from './icones.js';
 
@@ -152,6 +153,7 @@ export default class LinuxtoshExtension extends Extension {
         this._agenda = new Agenda(dateMenu);
         this._iconKeeper = new IconKeeper();
         this._uniformIcons = new UniformIcons();
+        this._magnifier = new DockMagnifier();
 
         this._clock = dateMenu.container;
         this._activities = activities.container;
@@ -302,8 +304,9 @@ export default class LinuxtoshExtension extends Extension {
         this._central.destroy();
         this._agenda.destroy();
         this._iconKeeper.destroy();
+        this._magnifier.destroy();
         this._uniformIcons.destroy();
-        this._central = this._agenda = this._iconKeeper = this._uniformIcons = null;
+        this._central = this._agenda = this._iconKeeper = this._uniformIcons = this._magnifier = null;
         for (const source of [this._clockIdle, this._keysTimeout]) {
             if (source)
                 GLib.source_remove(source);

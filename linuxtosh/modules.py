@@ -1,4 +1,5 @@
 import base64
+import json
 import os
 import re
 from collections.abc import Callable
@@ -40,6 +41,9 @@ FOLDERS = {
     "laranja": "#ff8b1d", "amarelo": "#ffc61d", "verde": "#27d83d", "grafite": "#7c7c82",
 }
 
+# Em por cento do tamanho do ícone sob o ponteiro.
+MAGNIFY = {"desligado": 0, "minimo": 10, "leve": 20, "medio": 35, "grande": 50}
+
 Changes = dict[Target, State]
 
 
@@ -64,8 +68,23 @@ def font() -> Changes:
     return changes
 
 
-def dock() -> Changes:
+def _dock_options() -> File:
+    return File(os.path.join(GLib.get_user_config_dir(), "linuxtosh", "dock.json"))
+
+
+def magnify_choice() -> str:
+    try:
+        with open(_dock_options().path, encoding="utf-8") as file:
+            percent = json.load(file)["aumento"]
+    except (OSError, ValueError, KeyError, TypeError):
+        percent = None
+    return next((name for name, value in MAGNIFY.items() if value == percent), "minimo")
+
+
+def dock(magnify: str | None = None) -> Changes:
+    options = json.dumps({"aumento": MAGNIFY[magnify or magnify_choice()]}) + "\n"
     return {
+        _dock_options(): File.content(options.encode()),
         Setting(DOCK, "dock-position"): "'BOTTOM'",
         Setting(DOCK, "extend-height"): "false",
         Setting(DOCK, "show-apps-at-top"): "true",
@@ -110,7 +129,7 @@ def bar() -> Changes:
     source = os.path.join(DATA, "extensao")
     folder = os.path.join(GLib.get_user_data_dir(), "gnome-shell", "extensions", EXTENSION)
     changes: Changes = {}
-    for name in ("extension.js", "central.js", "icones.js", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css"):
+    for name in ("extension.js", "aumento.js", "central.js", "icones.js", "linuxtosh-symbolic.svg", "metadata.json", "stylesheet.css"):
         with open(os.path.join(source, name), "rb") as file:
             changes[File(os.path.join(folder, name))] = File.content(file.read())
     changes[ShellExtension(EXTENSION)] = "ligada"
@@ -162,5 +181,6 @@ NOTICES = {
     "fonte": "Apps abertos mostram a fonte nova ao serem reabertos; a barra superior, no próximo login.",
     "janelas": "Apps abertos mudam ao serem reabertos. Só apps GTK 4 usam este tema.",
     "barra": "A barra aparece depois de sair da sessão e entrar de novo.",
+    "dock": "O aumento dos ícones ao passar o mouse só funciona com a barra superior ligada.",
     "icones": "Baixa cerca de 10 MB do projeto MacTahoe, no GitHub.",
 }

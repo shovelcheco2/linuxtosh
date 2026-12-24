@@ -5,7 +5,8 @@ import subprocess
 import pytest
 
 from linuxtosh.core.targets import File, IconTheme, Setting, ShellExtension, TargetError
-from linuxtosh.modules import DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, folder_choice, font, icons, window_radius, windows
+from linuxtosh.modules import (DOCK, FOLDERS, INTERFACE, MODULES, WINDOWS, _dock_options, dock, folder_choice, font, icons,
+                               magnify_choice, window_radius, windows)
 
 
 @pytest.fixture(autouse=True)
@@ -147,3 +148,16 @@ def test_files_icon_follows_folder_color_and_old_install_is_repainted(engine):
     engine.apply("icones", icons())
     with open(tile) as file:
         assert FOLDERS["rosa"] in file.read()
+
+
+def test_magnify_is_remembered_and_broken_file_is_ignored(engine):
+    options = _dock_options()
+    for choice in ("grande", "desligado"):
+        engine.apply("dock", {options: dock(choice)[options]})
+        assert magnify_choice() == choice
+        assert engine.apply("dock", {options: dock()[options]}) == []
+    with open(options.path, "w") as file:
+        file.write("[")
+    assert magnify_choice() == "minimo"
+    assert engine.restore(overwrite=lambda _target: True).complete
+    assert not os.path.exists(options.path)

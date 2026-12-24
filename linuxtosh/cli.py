@@ -6,8 +6,8 @@ from functools import partial
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
-from linuxtosh.modules import (ACCENTS, FOLDERS, MODULES, NOTICES, RADII, Changes, accent, accent_choice, icons,
-                               windows)
+from linuxtosh.modules import (ACCENTS, FOLDERS, MAGNIFY, MODULES, NOTICES, RADII, Changes, accent, accent_choice, dock,
+                               icons, windows)
 
 Modules = dict[str, Callable[[], Changes]]
 
@@ -82,11 +82,12 @@ def main(argv: list[str]) -> int:
         command.add_argument("--canto", type=int, choices=RADII, help="canto das janelas, em px; sem isto, mantém o atual")
         command.add_argument("--destaque", choices=ACCENTS, help="cor de destaque; sem isto, mantém a atual")
         command.add_argument("--pastas", choices=FOLDERS, help="cor das pastas; sem isto, mantém a atual")
+        command.add_argument("--aumento", choices=MAGNIFY, help="aumento dos ícones do dock ao passar o mouse")
     undo = commands.add_parser("restaurar", help="desfaz as alterações")
     undo.add_argument("--modulo", help="desfaz só este módulo")
     undo.add_argument("--forcar", action="store_true", help="desfaz também o que você mudou depois")
     options = parser.parse_args(argv[1:])
-    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones")):
+    for option, module in (("canto", "janelas"), ("destaque", "cor"), ("pastas", "icones"), ("aumento", "dock")):
         if getattr(options, option, None) and module not in options.modules:
             parser.error(f"--{option} só vale com o módulo {module}")
 
@@ -101,6 +102,8 @@ def main(argv: list[str]) -> int:
         modules["janelas"] = partial(windows, options.canto)
     if "icones" in modules:
         modules["icones"] = partial(icons, options.pastas)
+    if "dock" in modules:
+        modules["dock"] = partial(dock, options.aumento)
     try:
         if "cor" in modules:
             applied = any(entry.module == "cor" for entry in engine.registry.load().values())
