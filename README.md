@@ -19,17 +19,20 @@ App para Ubuntu com GNOME que aproxima o visual e o uso do macOS. Cada parte é 
 - Prévia do que vai mudar antes de aplicar
 - Restaurar devolve tudo como estava, e reaplicar traz suas escolhas de volta
 
-| Central de controle | Menus do programa |
-| --- | --- |
-| ![Central com Wi-Fi, música, foco, atalhos e volume em peças de vidro](docs/central.jpg) | ![Menu Arquivo aberto na barra do alto](docs/menus.jpg) |
+Tudo acompanha o modo claro ou escuro do sistema.
 
-| Programas | Tela de bloqueio |
+| Claro | Escuro |
 | --- | --- |
-| ![Grade de programas aberta sobre a área de trabalho, com busca e categorias](docs/programas.jpg) | ![Tela de bloqueio com data e hora no alto e campo de senha embaixo](docs/bloqueio.jpg) |
+| ![Área de trabalho no modo claro, com a janela do Arquivos aberta](docs/mesa.jpg) | ![A mesma área de trabalho no modo escuro](docs/mesa-escuro.jpg) |
+| ![Central com Wi-Fi, música, foco, atalhos e volume em peças de vidro claro](docs/central.jpg) | ![A Central em vidro escuro](docs/central-escuro.jpg) |
+| ![Menu Arquivo aberto na barra do alto](docs/menus.jpg) | ![O menu Arquivo no modo escuro](docs/menus-escuro.jpg) |
+| ![Calendário e eventos do dia abertos no canto direito](docs/calendario.jpg) | ![O calendário no modo escuro](docs/calendario-escuro.jpg) |
+| ![Grade de programas aberta sobre a área de trabalho, com busca e categorias](docs/programas.jpg) | ![A grade de programas no modo escuro](docs/programas-escuro.jpg) |
+| ![Janela do Linuxtosh com um interruptor para cada parte](docs/app.png) | ![A janela do Linuxtosh no modo escuro](docs/app-escuro.png) |
 
-| Calendário | Janela do Linuxtosh |
-| --- | --- |
-| ![Calendário e eventos do dia abertos no canto direito](docs/calendario.jpg) | ![Janela do Linuxtosh com um interruptor para cada parte](docs/app.png) |
+Tela de bloqueio:
+
+![Tela de bloqueio com data e hora no alto e campo de senha embaixo](docs/bloqueio.jpg)
 
 ## Mais funções do macOS
 
