@@ -3,6 +3,7 @@ import sys
 from collections.abc import Callable
 from functools import partial
 
+from linuxtosh import __version__
 from linuxtosh.core.engine import ApplyError, Engine, describe
 from linuxtosh.core.registry import RegistryError
 from linuxtosh.core.targets import Target, TargetError
@@ -77,6 +78,7 @@ def restore(engine: Engine, module: str | None, force: bool) -> int:
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="linuxtosh")
+    parser.add_argument("--version", action="version", version=f"Linuxtosh {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="comando", help="sem comando, abre a janela")
     commands.add_parser("estado", help="lista o que o Linuxtosh alterou")
     for name, text in (("previa", "mostra o que seria alterado"), ("aplicar", "aplica os módulos")):

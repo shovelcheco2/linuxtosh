@@ -1,11 +1,49 @@
 # Linuxtosh
 
+[![Versão](https://img.shields.io/github/v/release/shovelcheco2/linuxtosh?label=vers%C3%A3o)](https://github.com/shovelcheco2/linuxtosh/releases/latest)
 [![Plataforma](https://img.shields.io/badge/plataforma-GNOME%2050-informational)](#requisitos)
 [![Licença](https://img.shields.io/badge/licen%C3%A7a-MIT-green)](LICENSE)
 
 App para Ubuntu com GNOME que aproxima o visual e o uso do macOS. Cada parte é opcional e pode ser desfeita, e o app sugere quais efeitos ligar conforme a máquina.
 
-Em desenvolvimento, ainda sem versão para instalar.
+![Área de trabalho com barra de menus no alto, janela do Arquivos com botões coloridos à esquerda e dock embaixo](docs/mesa.jpg)
+
+- Barra no alto com os menus do programa em uso e o relógio à direita
+- Central de controle com rede, som, brilho, música e foco
+- Dock que aumenta os ícones ao passar o mouse
+- Grade de programas em janela, com busca e categorias
+- Botões de janela coloridos à esquerda, também no Firefox, nos navegadores Chromium, no VS Code e no Obsidian
+- Ícones, pastas, seta do mouse, fonte e cor de destaque
+- Tela de bloqueio com o relógio no alto e a senha embaixo
+- Vidro sólido, quase sólido ou translúcido, com sugestão conforme a placa de vídeo
+- Prévia do que vai mudar antes de aplicar
+- Restaurar devolve tudo como estava, e reaplicar traz suas escolhas de volta
+
+| Central de controle | Menus do programa |
+| --- | --- |
+| ![Central com Wi-Fi, música, foco, atalhos e volume em peças de vidro](docs/central.jpg) | ![Menu Arquivo aberto na barra do alto](docs/menus.jpg) |
+
+| Programas | Tela de bloqueio |
+| --- | --- |
+| ![Grade de programas aberta sobre a área de trabalho, com busca e categorias](docs/programas.jpg) | ![Tela de bloqueio com data e hora no alto e campo de senha embaixo](docs/bloqueio.jpg) |
+
+| Calendário | Janela do Linuxtosh |
+| --- | --- |
+| ![Calendário e eventos do dia abertos no canto direito](docs/calendario.jpg) | ![Janela do Linuxtosh com um interruptor para cada parte](docs/app.png) |
+
+## Mais funções do macOS
+
+O Linuxtosh cuida do visual e da área de trabalho. Estes outros projetos meus trazem funções que o macOS tem e o GNOME não; cada um se instala à parte.
+
+| No macOS | No GNOME | O que faz |
+| --- | --- | --- |
+| Spotlight | [Nexo](https://github.com/shovelcheco2/nexo) | Busca apps, arquivos, configurações e contas pelo teclado |
+| Quick Look | [Unveil](https://github.com/shovelcheco2/unveil) | Prévia do arquivo selecionado com a tecla Espaço |
+| AirDrop e área de transferência universal | [Duplex](https://github.com/shovelcheco2/duplex) | Troca arquivos, textos e links entre computadores e o celular Android |
+| Reabrir janelas ao entrar novamente | [Retomada](https://github.com/shovelcheco2/retomada) | Reabre os apps com cada janela no lugar em que estava |
+| Cantos ativos: mostrar a mesa | [Show Desktop Corner](https://github.com/shovelcheco2/show-desktop-corner) | Leva o mouse ao canto inferior direito para ver a área de trabalho, e de novo para voltar |
+
+O [Shovelcheco Hub](https://github.com/shovelcheco2/shovelcheco-hub) instala e atualiza esses projetos.
 
 ## Instalação
 
@@ -57,6 +95,8 @@ Desenvolvido com auxílio de ferramentas de IA.
 Fonte [Inter](https://github.com/rsms/inter) 4.1, de The Inter Project Authors, sob a [SIL Open Font License 1.1](linuxtosh/data/fontes/OFL.txt).
 
 Projeto independente, sem vínculo com a Apple. macOS é marca da Apple Inc.
+
+Fotos de fundo das capturas: *Bluebells Suspended In Time*, de mendhak, e *Winter Grand Triangle*, de Hajime Mizuno, do pacote de papéis de parede do Ubuntu, sob a [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br).
 
 ## Licença
 
